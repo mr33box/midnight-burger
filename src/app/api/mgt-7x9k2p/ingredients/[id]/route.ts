@@ -1,0 +1,97 @@
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { logAuditEvent } from '@/lib/audit';
+import { requireAdminApi } from '@/lib/auth';
+import { getDb } from '@/lib/db';
+import { listIngredients } from '@/lib/queries';
+import { getClientIp } from '@/lib/security';
+
+export async function PATCH(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = requireAdminApi(request, { csrf: true });
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  const ingredientId = Number.parseInt(id, 10);
+  if (Number.isNaN(ingredientId)) {
+    return NextResponse.json({ error: 'معرف المكون غير صالح' }, { status: 400 });
+  }
+
+  const existing = listIngredients(true).find((i) => i.id === ingredientId);
+  if (!existing) {
+    return NextResponse.json({ error: 'المكون غير موجود' }, { status: 404 });
+  }
+
+  const body = (await request.json()) as {
+    name?: string;
+    extraPrice?: number;
+    isActive?: boolean;
+    sortOrder?: number;
+  };
+
+  const db = getDb();
+  try {
+    db.prepare(
+      `UPDATE ingredients SET name = ?, extra_price = ?, is_active = ?, sort_order = ? WHERE id = ?`
+    ).run(
+      body.name?.trim() || existing.name,
+      body.extraPrice !== undefined
+        ? Math.max(0, Math.round(Number(body.extraPrice)))
+        : existing.extraPrice,
+      body.isActive !== undefined
+        ? body.isActive
+          ? 1
+          : 0
+        : existing.isActive
+        ? 1
+        : 0,
+      body.sortOrder !== undefined ? Number(body.sortOrder) : existing.sortOrder,
+      ingredientId
+    );
+
+    logAuditEvent({
+      eventType: 'ingredient_updated',
+      actor: auth.session.username,
+      ipAddress: getClientIp(request),
+      userAgent: request.headers.get('user-agent'),
+      details: { ingredientId },
+    });
+
+    const updated = listIngredients(true).find((i) => i.id === ingredientId);
+    return NextResponse.json({ ingredient: updated });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'تعذر تعديل المكون' },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = requireAdminApi(request, { csrf: true });
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  const ingredientId = Number.parseInt(id, 10);
+  if (Number.isNaN(ingredientId)) {
+    return NextResponse.json({ error: 'معرف المكون غير صالح' }, { status: 400 });
+  }
+
+  const db = getDb();
+  db.prepare('DELETE FROM ingredients WHERE id = ?').run(ingredientId);
+
+  logAuditEvent({
+    eventType: 'ingredient_deleted',
+    actor: auth.session.username,
+    ipAddress: getClientIp(request),
+    userAgent: request.headers.get('user-agent'),
+    details: { ingredientId },
+  });
+
+  return NextResponse.json({ ok: true });
+}

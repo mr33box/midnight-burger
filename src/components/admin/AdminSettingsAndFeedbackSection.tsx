@@ -1,0 +1,419 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
+import {
+  CheckCircle2,
+  Download,
+  ImagePlus,
+  KeyRound,
+  MessageSquare,
+  QrCode,
+  Save,
+  Volume2,
+} from 'lucide-react';
+import type {
+  AvailabilityMode,
+  OrderRecord,
+  RestaurantSettings,
+} from '@/lib/types';
+
+export function AdminFeedbackSection({ orders }: { orders: OrderRecord[] }) {
+  const feedbackOrders = orders.filter(
+    (o) => o.notes && o.notes.trim().length > 0
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-base font-extrabold text-white flex items-center gap-2">
+          <MessageSquare className="w-4 h-4 text-orange-400" />
+          آراء وملاحظات الزبائن ({feedbackOrders.length})
+        </h3>
+      </div>
+
+      {feedbackOrders.length === 0 ? (
+        <div className="bg-[#181818] border border-white/8 rounded-2xl p-10 text-center text-sm text-zinc-400">
+          ما كاين حتى ملاحظة من الزبائن حالياً.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {feedbackOrders.map((o) => (
+            <div
+              key={o.id}
+              className="bg-[#181818] border border-white/8 rounded-2xl p-4 space-y-2.5"
+            >
+              <div className="flex items-center justify-between text-xs">
+                <span
+                  dir="ltr"
+                  className="font-mono font-black text-orange-400 bg-orange-500/15 px-2.5 py-0.5 rounded-lg"
+                >
+                  #{o.orderNumber}
+                </span>
+                <span className="text-zinc-400">
+                  {new Intl.DateTimeFormat('ar-DZ', {
+                    timeZone: 'Africa/Algiers',
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                  }).format(new Date(o.createdAt))}
+                </span>
+              </div>
+
+              <p className="text-sm font-semibold text-white bg-[#121212] border border-white/6 rounded-xl p-3">
+                “{o.notes}”
+              </p>
+
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span>
+                  {o.customerName} — غرفة {o.roomNumber}
+                </span>
+                <span>{o.total} دج</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface AdminSettingsSectionProps {
+  settings: RestaurantSettings;
+  adminFetch: (path: string, init?: RequestInit) => Promise<Response>;
+  onCsrfTokenUpdated: (token: string) => void;
+  onSaveSettings: (
+    patch: Partial<RestaurantSettings>
+  ) => Promise<void>;
+}
+
+export function AdminSettingsSection({
+  settings,
+  adminFetch,
+  onCsrfTokenUpdated,
+  onSaveSettings,
+}: AdminSettingsSectionProps) {
+  const [name, setName] = useState(settings.name);
+  const [tagline, setTagline] = useState(settings.tagline);
+  const [logoUrl, setLogoUrl] = useState(settings.logoUrl);
+  const [openTime, setOpenTime] = useState(settings.openTime);
+  const [closeTime, setCloseTime] = useState(settings.closeTime);
+  const [availabilityMode, setAvailabilityMode] = useState<AvailabilityMode>(
+    settings.availabilityMode
+  );
+  const [closedMessage, setClosedMessage] = useState(settings.closedMessage);
+  const [deliveryInfo, setDeliveryInfo] = useState(settings.deliveryInfo);
+  const [currency, setCurrency] = useState(settings.currency);
+  const [soundNotifications, setSoundNotifications] = useState(
+    settings.soundNotifications
+  );
+  const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  // Password change
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [pwMessage, setPwMessage] = useState<string | null>(null);
+
+  // QR Code preview
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [publicUrl, setPublicUrl] = useState<string>('');
+
+  useEffect(() => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : '';
+    if (!origin) return;
+    let cancelled = false;
+    QRCode.toDataURL(origin, {
+      width: 320,
+      margin: 2,
+      color: { dark: '#111111', light: '#ffffff' },
+    })
+      .then((dataUrl) => {
+        if (!cancelled) {
+          setPublicUrl(origin);
+          setQrDataUrl(dataUrl);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setSavedNotice(false);
+    try {
+      await onSaveSettings({
+        name,
+        tagline,
+        logoUrl,
+        openTime,
+        closeTime,
+        availabilityMode,
+        closedMessage,
+        deliveryInfo,
+        currency,
+        soundNotifications,
+      });
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 3000);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLogoUpload = async (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await adminFetch('/upload', { method: 'POST', body: fd });
+    const data = (await res.json()) as { url?: string };
+    if (res.ok && data.url) setLogoUrl(data.url);
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwMessage(null);
+    const res = await adminFetch('/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const data = (await res.json()) as { error?: string; csrfToken?: string };
+    if (res.ok) {
+      if (data.csrfToken) onCsrfTokenUpdated(data.csrfToken);
+      setCurrentPassword('');
+      setNewPassword('');
+      setPwMessage('تم تغيير كلمة المرور وإنهاء الجلسات الأخرى بنجاح');
+    } else {
+      setPwMessage(data.error || 'تعذر التغيير');
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      {/* Main Store Settings */}
+      <form
+        onSubmit={handleSubmit}
+        className="lg:col-span-2 bg-[#181818] border border-white/8 rounded-2xl p-5 space-y-4"
+      >
+        <h3 className="text-base font-extrabold text-white">إعدادات المطعم</h3>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-xs font-bold text-zinc-300">
+              اسم المطعم
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full h-11 rounded-xl bg-[#111111] border border-white/10 px-3 text-sm text-white"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-bold text-zinc-300">العملة</label>
+            <input
+              type="text"
+              required
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              className="w-full h-11 rounded-xl bg-[#111111] border border-white/10 px-3 text-sm text-white"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-xs font-bold text-zinc-300">
+            عبارة الترحيب
+          </label>
+          <input
+            type="text"
+            value={tagline}
+            onChange={(e) => setTagline(e.target.value)}
+            className="w-full h-11 rounded-xl bg-[#111111] border border-white/10 px-3 text-sm text-white"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="space-y-1">
+            <label className="text-xs font-bold text-zinc-300">وقت الفتح</label>
+            <input
+              type="time"
+              dir="ltr"
+              value={openTime}
+              onChange={(e) => setOpenTime(e.target.value)}
+              className="w-full h-11 rounded-xl bg-[#111111] border border-white/10 px-3 text-sm text-white"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-bold text-zinc-300">
+              وقت الغلق
+            </label>
+            <input
+              type="time"
+              dir="ltr"
+              value={closeTime}
+              onChange={(e) => setCloseTime(e.target.value)}
+              className="w-full h-11 rounded-xl bg-[#111111] border border-white/10 px-3 text-sm text-white"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-bold text-zinc-300">
+              حالة المطعم
+            </label>
+            <select
+              value={availabilityMode}
+              onChange={(e) =>
+                setAvailabilityMode(e.target.value as AvailabilityMode)
+              }
+              className="w-full h-11 rounded-xl bg-[#111111] border border-white/10 px-3 text-sm text-white"
+            >
+              <option value="available">متاح (حسب أوقات العمل)</option>
+              <option value="temp_closed">غير متاح مؤقتاً</option>
+              <option value="manual_closed">مغلق يدوياً</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-xs font-bold text-zinc-300">
+            رسالة عند الغلق
+          </label>
+          <input
+            type="text"
+            value={closedMessage}
+            onChange={(e) => setClosedMessage(e.target.value)}
+            className="w-full h-11 rounded-xl bg-[#111111] border border-white/10 px-3 text-sm text-white"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-xs font-bold text-zinc-300">
+            معلومات التوصيل
+          </label>
+          <input
+            type="text"
+            value={deliveryInfo}
+            onChange={(e) => setDeliveryInfo(e.target.value)}
+            className="w-full h-11 rounded-xl bg-[#111111] border border-white/10 px-3 text-sm text-white"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <label className="flex items-center gap-2 text-xs font-bold text-zinc-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={soundNotifications}
+              onChange={(e) => setSoundNotifications(e.target.checked)}
+              className="accent-orange-500 w-4 h-4"
+            />
+            <Volume2 className="w-4 h-4 text-orange-400" />
+            <span>تنبيه صوتي عند وصول طلب جديد</span>
+          </label>
+
+          <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/8 hover:bg-white/12 text-xs font-bold text-orange-300 cursor-pointer">
+            <ImagePlus className="w-4 h-4" />
+            <span>تغيير الشعار (Logo)</span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleLogoUpload(f);
+              }}
+            />
+          </label>
+        </div>
+
+        <div className="pt-2 flex items-center gap-3">
+          <button
+            type="submit"
+            disabled={saving}
+            className="h-11 px-6 rounded-xl bg-orange-500 hover:bg-orange-400 text-black font-extrabold text-xs inline-flex items-center gap-2 cursor-pointer"
+          >
+            <Save className="w-4 h-4" />
+            {saving ? 'جاري الحفظ...' : 'حفظ الإعدادات'}
+          </button>
+          {savedNotice && (
+            <span className="text-xs font-bold text-emerald-400 inline-flex items-center gap-1">
+              <CheckCircle2 className="w-4 h-4" />
+              تم الحفظ
+            </span>
+          )}
+        </div>
+      </form>
+
+      {/* Right Column: QR Code + Security */}
+      <div className="space-y-4">
+        <div className="bg-[#181818] border border-white/8 rounded-2xl p-5 text-center space-y-3">
+          <h3 className="text-sm font-extrabold text-white flex items-center justify-center gap-2">
+            <QrCode className="w-4 h-4 text-orange-400" />
+            رمز QR للإقامة الجامعية
+          </h3>
+          {qrDataUrl && (
+            <div className="inline-block p-3 bg-white rounded-2xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={qrDataUrl}
+                alt="QR Code للزبائن"
+                className="w-44 h-44"
+              />
+            </div>
+          )}
+          <p dir="ltr" className="text-xs text-zinc-400 break-all">
+            {publicUrl}
+          </p>
+          {qrDataUrl && (
+            <a
+              href={qrDataUrl}
+              download="midnight-burger-qr.png"
+              className="w-full h-10 rounded-xl bg-white/8 hover:bg-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+            >
+              <Download className="w-4 h-4 text-orange-400" />
+              تحميل QR للطباعة
+            </a>
+          )}
+        </div>
+
+        <form
+          onSubmit={handleChangePassword}
+          className="bg-[#181818] border border-white/8 rounded-2xl p-5 space-y-3"
+        >
+          <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-orange-400" />
+            تغيير كلمة مرور الإدارة
+          </h3>
+          <input
+            type="password"
+            required
+            placeholder="كلمة المرور الحالية"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            className="w-full h-10 rounded-xl bg-[#111111] border border-white/10 px-3 text-xs text-white"
+          />
+          <input
+            type="password"
+            required
+            placeholder="كلمة المرور الجديدة (12+ حرف، كبير وصغير ورقم ورمز)"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            className="w-full h-10 rounded-xl bg-[#111111] border border-white/10 px-3 text-xs text-white"
+          />
+          {pwMessage && (
+            <p className="text-xs font-semibold text-orange-300">{pwMessage}</p>
+          )}
+          <button
+            type="submit"
+            className="w-full h-10 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold cursor-pointer"
+          >
+            تحديث كلمة المرور
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
