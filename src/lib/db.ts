@@ -24,7 +24,7 @@ function initializeSchema(db: DatabaseSync) {
       logo_url TEXT NOT NULL DEFAULT '',
       open_time TEXT NOT NULL DEFAULT '19:00',
       close_time TEXT NOT NULL DEFAULT '00:00',
-      availability_mode TEXT NOT NULL DEFAULT 'available' CHECK (availability_mode IN ('available', 'temp_closed', 'manual_closed')),
+      availability_mode TEXT NOT NULL DEFAULT 'available' CHECK (availability_mode IN ('available', 'force_open', 'temp_closed', 'manual_closed')),
       temp_unavailable_until TEXT NULL,
       closed_message TEXT NOT NULL,
       delivery_info TEXT NOT NULL,
@@ -205,7 +205,7 @@ function runSafeMigrations(db: DatabaseSync) {
           logo_url TEXT NOT NULL DEFAULT '',
           open_time TEXT NOT NULL DEFAULT '19:00',
           close_time TEXT NOT NULL DEFAULT '00:00',
-          availability_mode TEXT NOT NULL DEFAULT 'available' CHECK (availability_mode IN ('available', 'temp_closed', 'manual_closed')),
+          availability_mode TEXT NOT NULL DEFAULT 'available' CHECK (availability_mode IN ('available', 'force_open', 'temp_closed', 'manual_closed')),
           temp_unavailable_until TEXT NULL,
           closed_message TEXT NOT NULL,
           delivery_info TEXT NOT NULL,
@@ -413,10 +413,56 @@ function runSafeMigrations(db: DatabaseSync) {
       }
 
       db.exec('PRAGMA user_version = 4; COMMIT;');
+      userVersion = 4;
     } catch (e) {
       db.exec('ROLLBACK;');
       throw e;
     }
+  }
+
+  // v5 migration: support 'force_open' in restaurant_settings.availability_mode CHECK constraint
+  if (userVersion < 5) {
+    const curSettingsRow = db
+      .prepare(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'restaurant_settings'"
+      )
+      .get() as { sql?: string } | undefined;
+
+    if (curSettingsRow?.sql && !curSettingsRow.sql.includes("'force_open'")) {
+      db.exec('PRAGMA foreign_keys = OFF; BEGIN IMMEDIATE;');
+      try {
+        db.exec(`
+          CREATE TABLE restaurant_settings_v5 (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            name TEXT NOT NULL,
+            tagline TEXT NOT NULL,
+            logo_url TEXT NOT NULL DEFAULT '',
+            open_time TEXT NOT NULL DEFAULT '19:00',
+            close_time TEXT NOT NULL DEFAULT '00:00',
+            availability_mode TEXT NOT NULL DEFAULT 'available' CHECK (availability_mode IN ('available', 'force_open', 'temp_closed', 'manual_closed')),
+            temp_unavailable_until TEXT NULL,
+            closed_message TEXT NOT NULL,
+            delivery_info TEXT NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'دج',
+            sound_notifications INTEGER NOT NULL DEFAULT 1,
+            updated_at TEXT NOT NULL
+          );
+
+          INSERT INTO restaurant_settings_v5
+          SELECT * FROM restaurant_settings;
+
+          DROP TABLE restaurant_settings;
+          ALTER TABLE restaurant_settings_v5 RENAME TO restaurant_settings;
+          COMMIT;
+        `);
+      } catch (e) {
+        db.exec('ROLLBACK;');
+        throw e;
+      } finally {
+        db.exec('PRAGMA foreign_keys = ON;');
+      }
+    }
+    db.exec('PRAGMA user_version = 5;');
   }
 }
 

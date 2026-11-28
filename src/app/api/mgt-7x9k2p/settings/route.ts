@@ -42,6 +42,22 @@ export async function PATCH(request: NextRequest) {
     soundNotifications: boolean;
   }>;
 
+  const VALID_MODES: AvailabilityMode[] = [
+    'available',
+    'force_open',
+    'temp_closed',
+    'manual_closed',
+  ];
+  if (
+    body.availabilityMode !== undefined &&
+    !VALID_MODES.includes(body.availabilityMode)
+  ) {
+    return NextResponse.json(
+      { error: 'وضع التوفر غير صالح' },
+      { status: 400 }
+    );
+  }
+
   let resolvedTempUntil = body.tempUnavailableUntil;
   if (
     body.availabilityMode === 'temp_closed' &&

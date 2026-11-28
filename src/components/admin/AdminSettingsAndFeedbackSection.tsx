@@ -272,6 +272,7 @@ export function AdminSettingsSection({
               className="w-full h-11 rounded-xl bg-[#111111] border border-white/10 px-3 text-sm text-white"
             >
               <option value="available">متاح (حسب أوقات العمل)</option>
+              <option value="force_open">فتح المتجر يدوياً الآن</option>
               <option value="temp_closed">غير متاح مؤقتاً</option>
               <option value="manual_closed">مغلق يدوياً</option>
             </select>

@@ -11,7 +11,11 @@ export type OrderStatus =
 
 export type OfferType = 'percentage' | 'fixed' | 'buy_x_get_y' | 'bundle';
 
-export type AvailabilityMode = 'available' | 'temp_closed' | 'manual_closed';
+export type AvailabilityMode =
+  | 'available'
+  | 'force_open'
+  | 'temp_closed'
+  | 'manual_closed';
 
 export interface RestaurantSettings {
   id: number;

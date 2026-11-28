@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   PauseCircle,
+  Power,
   PowerOff,
   Timer,
 } from 'lucide-react';
@@ -82,11 +83,7 @@ export function AdminAvailabilityControl({
         availabilityMode: mode,
         tempDurationMinutes,
       });
-      if (mode !== 'temp_closed') {
-        setShowTempPicker(false);
-      } else {
-        setShowTempPicker(false);
-      }
+      setShowTempPicker(false);
     } finally {
       setBusy(false);
     }
@@ -124,13 +121,15 @@ export function AdminAvailabilityControl({
                     : 'text-red-400'
                 }
               >
-                {status.mode === 'manual_closed'
+                {status.mode === 'force_open'
+                  ? 'مفتوح يدوياً الآن (يتجاوز أوقات العمل)'
+                  : status.mode === 'manual_closed'
                   ? 'مغلق يدوياً (غير متاح)'
                   : status.mode === 'temp_closed'
                   ? 'غير متاح مؤقتاً'
                   : status.withinOpeningHours
-                  ? 'متاح ويستقبل الطلبات'
-                  : `مفعّل — خارج أوقات العمل (${status.openTime} - ${status.closeTime})`}
+                  ? 'متاح — مفتوح حسب أوقات العمل'
+                  : `تلقائي — خارج أوقات العمل (${status.openTime} - ${status.closeTime})`}
               </span>
             </div>
             {status.mode === 'temp_closed' && status.reopenTimeText && (
@@ -148,7 +147,7 @@ export function AdminAvailabilityControl({
           </div>
         </div>
 
-        {/* 3 Mode Buttons */}
+        {/* 4 Mode Buttons */}
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -161,7 +160,21 @@ export function AdminAvailabilityControl({
             }`}
           >
             <CheckCircle2 className="w-4 h-4" />
-            متاح
+            تلقائي (حسب الأوقات)
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void applyMode('force_open')}
+            className={`h-10 px-3.5 rounded-xl text-xs font-extrabold border inline-flex items-center gap-1.5 transition cursor-pointer ${
+              status.mode === 'force_open'
+                ? 'bg-orange-500 text-black border-orange-400 shadow-[0_0_16px_rgba(249,115,22,0.35)]'
+                : 'bg-[#111111] text-orange-300 border-orange-500/30 hover:border-orange-400'
+            }`}
+          >
+            <Power className="w-4 h-4" />
+            فتح المتجر يدوياً
           </button>
 
           <button

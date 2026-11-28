@@ -112,6 +112,20 @@ export function computeRestaurantStatus(
     tempUntil = null;
   }
 
+  if (mode === 'force_open') {
+    return {
+      isOpen: true,
+      withinOpeningHours,
+      mode: 'force_open',
+      openTime: settings.openTime,
+      closeTime: settings.closeTime,
+      tempUnavailableUntil: null,
+      reopenTimeText: null,
+      remainingSeconds: null,
+      reason: 'مفتوح يدوياً ويستقبل الطلبات الآن',
+    };
+  }
+
   if (mode === 'manual_closed') {
     return {
       isOpen: false,
