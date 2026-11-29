@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { syncOfferProducts } from '@/lib/admin-mutations';
 import { logAuditEvent } from '@/lib/audit';
 import { requireAdminApi } from '@/lib/auth';
+import { syncBackupToCloud } from '@/lib/backup';
 import { getDb } from '@/lib/db';
 import { listOffers } from '@/lib/queries';
 import { getClientIp } from '@/lib/security';
@@ -108,6 +109,7 @@ export async function PATCH(
     });
 
     const updated = listOffers(true).find((o) => o.id === offerId);
+    await syncBackupToCloud();
     return NextResponse.json({ offer: updated });
   } catch (error) {
     db.exec('ROLLBACK');
@@ -142,5 +144,6 @@ export async function DELETE(
     details: { offerId },
   });
 
+  await syncBackupToCloud();
   return NextResponse.json({ ok: true });
 }

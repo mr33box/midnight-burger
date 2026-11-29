@@ -4,13 +4,16 @@ import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   CheckCircle2,
+  Cloud,
   Download,
   ImagePlus,
   KeyRound,
   MessageSquare,
   QrCode,
+  RefreshCw,
   Save,
   Star,
+  Upload,
   Volume2,
 } from 'lucide-react';
 import type {
@@ -159,6 +162,17 @@ export function AdminSettingsSection({
   const [newPassword, setNewPassword] = useState('');
   const [pwMessage, setPwMessage] = useState<string | null>(null);
 
+  // Persistence & Cloud Backup
+  const [backupStatus, setBackupStatus] = useState<{
+    mode: string;
+    cloudConfigured: boolean;
+    label: string;
+    lastSyncedAt: string | null;
+    lastSyncError: string | null;
+  } | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupMessage, setBackupMessage] = useState<string | null>(null);
+
   // QR Code preview
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [publicUrl, setPublicUrl] = useState<string>('');
@@ -184,6 +198,77 @@ export function AdminSettingsSection({
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    adminFetch('/backup')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.status) {
+          setBackupStatus(data.status);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [adminFetch]);
+
+  const handleImportBackup = async (file: File) => {
+    setBackupBusy(true);
+    setBackupMessage(null);
+    try {
+      const text = await file.text();
+      const snapshot = JSON.parse(text) as unknown;
+      const res = await adminFetch('/backup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'import', snapshot }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+        status?: typeof backupStatus;
+      };
+      if (res.ok && data.ok) {
+        if (data.status) setBackupStatus(data.status);
+        setBackupMessage(data.message || 'تم استرجاع النسخة الاحتياطية بنجاح');
+        window.setTimeout(() => window.location.reload(), 900);
+      } else {
+        setBackupMessage(data.error || 'ملف النسخة الاحتياطية غير صالح');
+      }
+    } catch {
+      setBackupMessage('تعذر قراءة ملف JSON');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleCloudAction = async (action: 'sync' | 'restore_cloud') => {
+    setBackupBusy(true);
+    setBackupMessage(null);
+    try {
+      const res = await adminFetch('/backup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+        status?: typeof backupStatus;
+      };
+      if (data.status) setBackupStatus(data.status);
+      setBackupMessage(data.message || data.error || 'تم التنفيذ');
+      if (action === 'restore_cloud' && data.ok) {
+        window.setTimeout(() => window.location.reload(), 900);
+      }
+    } finally {
+      setBackupBusy(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -459,6 +544,103 @@ export function AdminSettingsSection({
             تحديث كلمة المرور
           </button>
         </form>
+
+        {/* Cloud & JSON Backup Card */}
+        <div className="bg-[#181818] border border-white/8 rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+              <Cloud className="w-4 h-4 text-orange-400" />
+              النسخ الاحتياطي والحفظ عند التحديث
+            </h3>
+            {backupStatus && (
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  backupStatus.cloudConfigured
+                    ? 'bg-emerald-500/15 text-emerald-300'
+                    : 'bg-amber-500/15 text-amber-300'
+                }`}
+              >
+                {backupStatus.cloudConfigured ? 'محمي سحابياً' : 'تخزين مؤقت'}
+              </span>
+            )}
+          </div>
+
+          {backupStatus && (
+            <p className="text-[11px] text-zinc-400 leading-relaxed">
+              {backupStatus.label}
+              {backupStatus.lastSyncedAt && (
+                <span className="block text-emerald-300/90 mt-1">
+                  آخر حفظ سحابي:{' '}
+                  {new Intl.DateTimeFormat('ar-DZ', {
+                    timeZone: 'Africa/Algiers',
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                  }).format(new Date(backupStatus.lastSyncedAt))}
+                </span>
+              )}
+              {backupStatus.lastSyncError && (
+                <span className="block text-red-400 mt-1">
+                  خطأ المزامنة: {backupStatus.lastSyncError}
+                </span>
+              )}
+            </p>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <a
+              href="/api/mgt-7x9k2p/backup?download=1"
+              className="h-10 rounded-xl bg-white/8 hover:bg-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5 text-orange-400" />
+              تصدير نسخة
+            </a>
+
+            <label className="h-10 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-orange-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              استرجاع ملف
+              <input
+                type="file"
+                accept="application/json,.json"
+                disabled={backupBusy}
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleImportBackup(f);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+
+          {backupStatus?.cloudConfigured &&
+            backupStatus.mode !== 'disk' && (
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={backupBusy}
+                  onClick={() => handleCloudAction('sync')}
+                  className="h-9 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  مزامنة للسحابة الآن
+                </button>
+                <button
+                  type="button"
+                  disabled={backupBusy}
+                  onClick={() => handleCloudAction('restore_cloud')}
+                  className="h-9 rounded-xl bg-white/8 hover:bg-white/15 text-zinc-200 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  استرجاع من السحابة
+                </button>
+              </div>
+            )}
+
+          {backupMessage && (
+            <p className="text-xs font-semibold text-orange-300">
+              {backupMessage}
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );

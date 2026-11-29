@@ -5,10 +5,19 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logAuditEvent } from '@/lib/audit';
 import { requireAdminApi } from '@/lib/auth';
+import { syncBackupToCloud } from '@/lib/backup';
+import { DATA_DIR, getDb } from '@/lib/db';
 import {
   detectImageExtensionFromMagicBytes,
   getClientIp,
 } from '@/lib/security';
+
+const EXT_TO_MIME: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
 
 export async function POST(request: NextRequest) {
   const auth = requireAdminApi(request, { csrf: true });
@@ -42,9 +51,24 @@ export async function POST(request: NextRequest) {
     }
 
     const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${ext}`;
-    const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-    await fs.mkdir(uploadsDir, { recursive: true });
-    await fs.writeFile(path.join(uploadsDir, filename), buffer);
+    const mimeType = EXT_TO_MIME[ext] ?? 'application/octet-stream';
+    const now = new Date().toISOString();
+
+    // Persist image inside SQLite so it survives ephemeral container rebuilds
+    const db = getDb();
+    db.prepare(
+      `INSERT OR REPLACE INTO uploaded_assets (filename, mime_type, data_base64, created_at)
+       VALUES (?, ?, ?, ?)`
+    ).run(filename, mimeType, buffer.toString('base64'), now);
+
+    // Also mirror onto DATA_DIR/uploads when local/disk storage is available
+    try {
+      const uploadsDir = path.join(DATA_DIR, 'uploads');
+      await fs.mkdir(uploadsDir, { recursive: true });
+      await fs.writeFile(path.join(uploadsDir, filename), buffer);
+    } catch {
+      // Ignore if disk mirror fails; SQLite asset copy is authoritative
+    }
 
     logAuditEvent({
       eventType: 'image_uploaded',
@@ -54,7 +78,8 @@ export async function POST(request: NextRequest) {
       details: { filename, size: buffer.length },
     });
 
-    return NextResponse.json({ url: `/uploads/${filename}` });
+    await syncBackupToCloud();
+    return NextResponse.json({ url: `/api/uploads/${filename}` });
   } catch {
     return NextResponse.json(
       { error: 'تعذر رفع الصورة' },

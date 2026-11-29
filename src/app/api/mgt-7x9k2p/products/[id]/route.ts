@@ -6,6 +6,7 @@ import {
 } from '@/lib/admin-mutations';
 import { logAuditEvent } from '@/lib/audit';
 import { requireAdminApi } from '@/lib/auth';
+import { syncBackupToCloud } from '@/lib/backup';
 import { getDb } from '@/lib/db';
 import { listIngredients, listProducts } from '@/lib/queries';
 import { publishRealtime } from '@/lib/realtime';
@@ -95,6 +96,7 @@ export async function PATCH(
       products: listProducts(true),
       ingredients: listIngredients(true),
     });
+    await syncBackupToCloud();
     return NextResponse.json({ product: updated });
   } catch (error) {
     db.exec('ROLLBACK');
@@ -134,6 +136,7 @@ export async function DELETE(
     products: listProducts(true),
     ingredients: listIngredients(true),
   });
+  await syncBackupToCloud();
 
   return NextResponse.json({ ok: true });
 }

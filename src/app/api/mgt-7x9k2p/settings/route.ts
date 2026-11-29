@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logAuditEvent } from '@/lib/audit';
 import { requireAdminApi } from '@/lib/auth';
+import { syncBackupToCloud } from '@/lib/backup';
 import { computeRestaurantStatus } from '@/lib/hours';
 import {
   getRestaurantSettings,
@@ -99,6 +100,7 @@ export async function PATCH(request: NextRequest) {
   });
 
   publishRealtime({ type: 'settings:updated', settings: updated, status });
+  await syncBackupToCloud();
 
   return NextResponse.json({ settings: updated, status });
 }

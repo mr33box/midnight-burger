@@ -6,6 +6,7 @@ import {
 } from '@/lib/admin-mutations';
 import { logAuditEvent } from '@/lib/audit';
 import { requireAdminApi } from '@/lib/auth';
+import { syncBackupToCloud } from '@/lib/backup';
 import { getDb } from '@/lib/db';
 import { listIngredients, listProducts } from '@/lib/queries';
 import { publishRealtime } from '@/lib/realtime';
@@ -92,6 +93,7 @@ export async function POST(request: NextRequest) {
         products: listProducts(true),
         ingredients: listIngredients(true),
       });
+      await syncBackupToCloud();
       return NextResponse.json({ product: created }, { status: 201 });
     } catch (err) {
       db.exec('ROLLBACK');

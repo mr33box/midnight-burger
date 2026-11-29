@@ -3,8 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { hashPasswordArgon2id, verifyPasswordHash } from './security';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const DB_PATH = path.join(DATA_DIR, 'midnight-burger.db');
+export const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.join(process.cwd(), 'data');
+export const DB_PATH = path.join(DATA_DIR, 'midnight-burger.db');
 
 declare global {
   var __midnightBurgerDb: DatabaseSync | undefined;
@@ -183,6 +185,13 @@ function initializeSchema(db: DatabaseSync) {
       customer_session_id TEXT NULL,
       rating INTEGER NOT NULL DEFAULT 5 CHECK (rating BETWEEN 1 AND 5),
       comment TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS uploaded_assets (
+      filename TEXT PRIMARY KEY,
+      mime_type TEXT NOT NULL,
+      data_base64 TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
 
@@ -560,6 +569,19 @@ function runSafeMigrations(db: DatabaseSync) {
       db.exec('ROLLBACK;');
       throw e;
     }
+  }
+
+  // v7 migration: ensure uploaded_assets table exists for persistent images
+  if (userVersion < 7) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uploaded_assets (
+        filename TEXT PRIMARY KEY,
+        mime_type TEXT NOT NULL,
+        data_base64 TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      PRAGMA user_version = 7;
+    `);
   }
 }
 

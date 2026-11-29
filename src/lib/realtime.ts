@@ -54,4 +54,9 @@ export function publishRealtime(event: RealtimeEvent): void {
       // Ignore individual broken stream subscribers
     }
   }
+
+  // Trigger non-blocking cloud backup on any persisted state event
+  import('./backup')
+    .then((m) => m.scheduleCloudBackup())
+    .catch(() => {});
 }
