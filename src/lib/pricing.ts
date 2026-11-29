@@ -131,6 +131,14 @@ export function isOfferCurrentlyValid(
   return current >= start && current <= end;
 }
 
+export function isProductAvailable(product: Product): boolean {
+  return (
+    product.isActive &&
+    (!product.unavailableCoreIngredients ||
+      product.unavailableCoreIngredients.length === 0)
+  );
+}
+
 /**
  * Resolves cart lines against authoritative product catalog & computes promotions.
  * Used identically on the server (before persisting orders) and on the client (for live totals).
@@ -142,7 +150,7 @@ export function calculatePricedCart(
   now: Date = new Date()
 ): PricedCart {
   const productMap = new Map<number, Product>(
-    products.filter((p) => p.isActive).map((p) => [p.id, p])
+    products.filter((p) => isProductAvailable(p)).map((p) => [p.id, p])
   );
 
   const mergedInputs = mergeCartItems(rawItems);
@@ -152,8 +160,11 @@ export function calculatePricedCart(
     const product = productMap.get(input.productId);
     if (!product) continue;
 
+    // Only non-core default ingredients can be removed by customers
     const defaultMap = new Map(
-      product.defaultIngredients.map((d) => [d.ingredientId, d])
+      product.defaultIngredients
+        .filter((d) => !d.isCore)
+        .map((d) => [d.ingredientId, d])
     );
     const extraMap = new Map(
       product.extraIngredients

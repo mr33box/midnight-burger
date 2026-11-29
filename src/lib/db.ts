@@ -75,6 +75,7 @@ function initializeSchema(db: DatabaseSync) {
       name TEXT NOT NULL UNIQUE,
       extra_price INTEGER NOT NULL DEFAULT 0,
       is_active INTEGER NOT NULL DEFAULT 1,
+      is_core INTEGER NOT NULL DEFAULT 0,
       default_checked INTEGER NOT NULL DEFAULT 0,
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
@@ -475,6 +476,91 @@ function runSafeMigrations(db: DatabaseSync) {
     }
     db.exec('PRAGMA user_version = 5;');
   }
+
+  // v6 migration: add is_core to ingredients (meat is mandatory for burger recipes)
+  // and remove duplicate 'لحم بقر' in favor of 'فيونداشي'
+  if (userVersion < 6) {
+    const ingCols = db
+      .prepare('PRAGMA table_info(ingredients)')
+      .all() as { name: string }[];
+    if (!ingCols.some((c) => c.name === 'is_core')) {
+      db.exec('ALTER TABLE ingredients ADD COLUMN is_core INTEGER NOT NULL DEFAULT 0;');
+    }
+
+    db.exec('BEGIN IMMEDIATE;');
+    try {
+      db.prepare(
+        `UPDATE ingredients SET is_core = 1 WHERE name IN ('فيونداشي', 'بولياشي', 'لحم دجاج', 'لحم بقر')`
+      ).run();
+
+      const beefRow = db
+        .prepare("SELECT id FROM ingredients WHERE name = 'لحم بقر' LIMIT 1")
+        .get() as { id: number } | undefined;
+      const viandeRow = db
+        .prepare("SELECT id FROM ingredients WHERE name = 'فيونداشي' LIMIT 1")
+        .get() as { id: number } | undefined;
+
+      if (beefRow) {
+        if (viandeRow) {
+          const beefLinks = db
+            .prepare(
+              'SELECT product_id, role, custom_price, sort_order FROM product_ingredients WHERE ingredient_id = ?'
+            )
+            .all(beefRow.id) as {
+              product_id: number;
+              role: string;
+              custom_price: number | null;
+              sort_order: number;
+            }[];
+
+          for (const link of beefLinks) {
+            if (link.role === 'default' || link.role === 'extra') {
+              const existingViande = db
+                .prepare(
+                  'SELECT role FROM product_ingredients WHERE product_id = ? AND ingredient_id = ?'
+                )
+                .get(link.product_id, viandeRow.id) as { role: string } | undefined;
+
+              const mergedRole =
+                existingViande?.role === 'default' || link.role === 'default'
+                  ? 'default'
+                  : 'extra';
+
+              db.prepare(
+                `INSERT INTO product_ingredients (product_id, ingredient_id, role, custom_price, sort_order)
+                 VALUES (?, ?, ?, ?, ?)
+                 ON CONFLICT(product_id, ingredient_id) DO UPDATE SET
+                   role = excluded.role,
+                   custom_price = COALESCE(product_ingredients.custom_price, excluded.custom_price)`
+              ).run(
+                link.product_id,
+                viandeRow.id,
+                mergedRole,
+                link.custom_price,
+                link.sort_order
+              );
+            }
+          }
+
+          db.prepare(
+            "UPDATE products SET description = REPLACE(description, 'لحم بقر', 'فيونداشي') WHERE description LIKE '%لحم بقر%'"
+          ).run();
+
+          db.prepare('DELETE FROM ingredients WHERE id = ?').run(beefRow.id);
+        } else {
+          db.prepare(
+            "UPDATE ingredients SET name = 'فيونداشي', is_core = 1 WHERE id = ?"
+          ).run(beefRow.id);
+        }
+      }
+
+      db.exec('PRAGMA user_version = 6; COMMIT;');
+      userVersion = 6;
+    } catch (e) {
+      db.exec('ROLLBACK;');
+      throw e;
+    }
+  }
 }
 
 function seedInitialData(db: DatabaseSync) {
@@ -537,31 +623,32 @@ function seedInitialData(db: DatabaseSync) {
     const ingredientSeed: {
       name: string;
       extraPrice: number;
+      isCore: number;
       defaultChecked: number;
       sortOrder: number;
     }[] = [
-      { name: 'فيونداشي', extraPrice: 0, defaultChecked: 0, sortOrder: 1 },
-      { name: 'بولياشي', extraPrice: 0, defaultChecked: 0, sortOrder: 2 },
-      { name: 'لحم دجاج', extraPrice: 0, defaultChecked: 0, sortOrder: 3 },
-      { name: 'لحم بقر', extraPrice: 0, defaultChecked: 0, sortOrder: 4 },
-      { name: 'طماطم', extraPrice: 0, defaultChecked: 0, sortOrder: 5 },
-      { name: 'سلطة', extraPrice: 0, defaultChecked: 0, sortOrder: 6 },
-      { name: 'شريحة جبن', extraPrice: 30, defaultChecked: 0, sortOrder: 7 },
-      { name: 'مايونيز', extraPrice: 0, defaultChecked: 1, sortOrder: 8 },
-      { name: 'صوص الجيريان', extraPrice: 0, defaultChecked: 1, sortOrder: 9 },
-      { name: 'هريسة', extraPrice: 0, defaultChecked: 0, sortOrder: 10 },
-      { name: 'بصلة', extraPrice: 0, defaultChecked: 0, sortOrder: 11 },
+      { name: 'فيونداشي', extraPrice: 0, isCore: 1, defaultChecked: 0, sortOrder: 1 },
+      { name: 'بولياشي', extraPrice: 0, isCore: 1, defaultChecked: 0, sortOrder: 2 },
+      { name: 'لحم دجاج', extraPrice: 0, isCore: 1, defaultChecked: 0, sortOrder: 3 },
+      { name: 'طماطم', extraPrice: 0, isCore: 0, defaultChecked: 0, sortOrder: 4 },
+      { name: 'سلطة', extraPrice: 0, isCore: 0, defaultChecked: 0, sortOrder: 5 },
+      { name: 'شريحة جبن', extraPrice: 30, isCore: 0, defaultChecked: 0, sortOrder: 6 },
+      { name: 'مايونيز', extraPrice: 0, isCore: 0, defaultChecked: 1, sortOrder: 7 },
+      { name: 'صوص الجيريان', extraPrice: 0, isCore: 0, defaultChecked: 1, sortOrder: 8 },
+      { name: 'هريسة', extraPrice: 0, isCore: 0, defaultChecked: 0, sortOrder: 9 },
+      { name: 'بصلة', extraPrice: 0, isCore: 0, defaultChecked: 0, sortOrder: 10 },
     ];
 
     const insertIng = db.prepare(
-      `INSERT INTO ingredients (name, extra_price, is_active, default_checked, sort_order, created_at)
-       VALUES (?, ?, 1, ?, ?, ?)`
+      `INSERT INTO ingredients (name, extra_price, is_active, is_core, default_checked, sort_order, created_at)
+       VALUES (?, ?, 1, ?, ?, ?, ?)`
     );
     const ingIds: Record<string, number> = {};
     for (const ing of ingredientSeed) {
       const res = insertIng.run(
         ing.name,
         ing.extraPrice,
+        ing.isCore,
         ing.defaultChecked,
         ing.sortOrder,
         now
@@ -601,7 +688,7 @@ function seedInitialData(db: DatabaseSync) {
     const mixId = Number(
       insertProd.run(
         'برغر ميكس',
-        'مزيج لحم دجاج ولحم بقر مع شريحة جبن ذائبة، سلطة وطماطم',
+        'مزيج لحم دجاج وفيونداشي مع شريحة جبن ذائبة، سلطة وطماطم',
         300,
         '/images/mix-burger.jpg',
         3,
@@ -629,7 +716,7 @@ function seedInitialData(db: DatabaseSync) {
       (name, idx) => linkStmt.run(chickenId, ingIds[name], 'extra', idx + 10)
     );
 
-    ['لحم دجاج', 'لحم بقر', 'سلطة', 'طماطم', 'شريحة جبن'].forEach(
+    ['لحم دجاج', 'فيونداشي', 'سلطة', 'طماطم', 'شريحة جبن'].forEach(
       (name, idx) => linkStmt.run(mixId, ingIds[name], 'default', idx + 1)
     );
     ['مايونيز', 'صوص الجيريان', 'هريسة', 'بصلة'].forEach((name, idx) =>

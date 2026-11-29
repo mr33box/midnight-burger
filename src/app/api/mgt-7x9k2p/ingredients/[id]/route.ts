@@ -29,13 +29,14 @@ export async function PATCH(
     name?: string;
     extraPrice?: number;
     isActive?: boolean;
+    isCore?: boolean;
     sortOrder?: number;
   };
 
   const db = getDb();
   try {
     db.prepare(
-      `UPDATE ingredients SET name = ?, extra_price = ?, is_active = ?, sort_order = ? WHERE id = ?`
+      `UPDATE ingredients SET name = ?, extra_price = ?, is_active = ?, is_core = ?, sort_order = ? WHERE id = ?`
     ).run(
       body.name?.trim() || existing.name,
       body.extraPrice !== undefined
@@ -46,6 +47,13 @@ export async function PATCH(
           ? 1
           : 0
         : existing.isActive
+        ? 1
+        : 0,
+      body.isCore !== undefined
+        ? body.isCore
+          ? 1
+          : 0
+        : existing.isCore
         ? 1
         : 0,
       body.sortOrder !== undefined ? Number(body.sortOrder) : existing.sortOrder,

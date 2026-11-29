@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
       name?: string;
       extraPrice?: number;
       isActive?: boolean;
+      isCore?: boolean;
       sortOrder?: number;
     };
 
@@ -38,13 +39,14 @@ export async function POST(request: NextRequest) {
     const now = new Date().toISOString();
     const res = db
       .prepare(
-        `INSERT INTO ingredients (name, extra_price, is_active, sort_order, created_at)
-         VALUES (?, ?, ?, ?, ?)`
+        `INSERT INTO ingredients (name, extra_price, is_active, is_core, sort_order, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
       )
       .run(
         name,
         extraPrice,
         body.isActive === false ? 0 : 1,
+        body.isCore ? 1 : 0,
         body.sortOrder ?? 50,
         now
       );

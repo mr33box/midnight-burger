@@ -50,6 +50,7 @@ export interface Ingredient {
   name: string;
   extraPrice: number;
   isActive: boolean;
+  isCore: boolean;
   defaultChecked?: boolean;
   sortOrder: number;
 }
@@ -60,6 +61,7 @@ export interface ProductIngredientConfig {
   role: IngredientRole;
   extraPrice: number;
   isActive: boolean;
+  isCore: boolean;
   defaultChecked?: boolean;
   sortOrder: number;
 }
@@ -75,6 +77,7 @@ export interface Product {
   defaultIngredients: ProductIngredientConfig[];
   extraIngredients: ProductIngredientConfig[];
   allLinks: ProductIngredientConfig[];
+  unavailableCoreIngredients: string[];
 }
 
 export interface OfferProductItem {

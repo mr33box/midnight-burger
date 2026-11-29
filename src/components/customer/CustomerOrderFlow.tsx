@@ -14,6 +14,7 @@ import {
   applyCartItemEdit,
   buildConfigSignature,
   calculatePricedCart,
+  isProductAvailable,
   mergeCartItems,
 } from '@/lib/pricing';
 import type {
@@ -224,8 +225,16 @@ export function CustomerOrderFlow({
         if (Array.isArray(data.products)) {
           const nextProducts = data.products;
           setProducts(nextProducts);
-          setCustomizingProduct((prev) =>
-            prev ? nextProducts.find((p) => p.id === prev.id) ?? null : null
+          setCustomizingProduct((prev) => {
+            if (!prev) return null;
+            const matched = nextProducts.find((p) => p.id === prev.id);
+            return matched && isProductAvailable(matched) ? matched : null;
+          });
+          const availableProductIds = new Set(
+            nextProducts.filter((p) => isProductAvailable(p)).map((p) => p.id)
+          );
+          setCartItems((prev) =>
+            prev.filter((item) => availableProductIds.has(item.productId))
           );
         }
         if (Array.isArray(data.ingredients)) {
@@ -674,18 +683,20 @@ export function CustomerOrderFlow({
                 const qtyInCart = pricedCart.lines
                   .filter((l) => l.productId === product.id)
                   .reduce((sum, l) => sum + l.quantity, 0);
+                const productAvailable = isProductAvailable(product);
+                const canOrder = status.isOpen && productAvailable;
 
                 return (
                   <div
                     key={product.id}
                     onClick={() => {
-                      if (!status.isOpen) return;
+                      if (!canOrder) return;
                       setEditingLine(null);
                       setCustomizingProduct(product);
                     }}
-                    className={`group bg-[#181818] border border-white/8 rounded-3xl p-3.5 flex gap-3.5 items-center transition ${status.isOpen
+                    className={`group bg-[#181818] border border-white/8 rounded-3xl p-3.5 flex gap-3.5 items-center transition ${canOrder
                       ? 'hover:bg-[#1d1d1d] hover:border-orange-500/40 cursor-pointer'
-                      : 'opacity-80 cursor-not-allowed'
+                      : 'opacity-70 cursor-not-allowed'
                       }`}
                   >
                     <div className="relative w-28 h-28 rounded-2xl overflow-hidden border border-white/10 shrink-0 bg-[#111111]">
@@ -709,19 +720,26 @@ export function CustomerOrderFlow({
                       <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">
                         {product.description}
                       </p>
+                      {!productAvailable &&
+                        product.unavailableCoreIngredients?.length > 0 && (
+                          <div className="inline-flex items-center gap-1 text-[11px] font-bold text-red-300 bg-red-500/15 border border-red-500/30 px-2 py-0.5 rounded-lg">
+                            نفاد {product.unavailableCoreIngredients.join(' و')} —
+                            الوصفة غير متوفرة حالياً
+                          </div>
+                        )}
 
                       <div className="flex items-center justify-between pt-1.5">
                         <span className="text-base font-black text-orange-400">
                           {product.price} {settings.currency}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-extrabold transition ${status.isOpen
+                          className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-extrabold transition ${canOrder
                             ? 'bg-orange-500 group-hover:bg-orange-400 text-black'
                             : 'bg-zinc-700 text-zinc-400'
                             }`}
                         >
                           <Plus className="w-4 h-4 stroke-[2.5]" />
-                          {status.isOpen ? 'أضف' : 'غير متاح'}
+                          {canOrder ? 'أضف' : 'غير متاح'}
                         </span>
                       </div>
                     </div>
@@ -831,8 +849,12 @@ export function CustomerOrderFlow({
         <BurgerCustomizeSheet
           product={customizingProduct}
           currency={settings.currency}
-          isRestaurantOpen={status.isOpen}
-          closedMessage={unavailableBannerText}
+          isRestaurantOpen={status.isOpen && isProductAvailable(customizingProduct)}
+          closedMessage={
+            !isProductAvailable(customizingProduct)
+              ? `وصفة ${customizingProduct.name} متوقفة حالياً لنفاد مكون أساسي`
+              : unavailableBannerText
+          }
           initialRemovedIds={editingLine?.removedIngredientIds ?? []}
           initialAddedIds={editingLine?.addedIngredientIds ?? []}
           initialQuantity={1}

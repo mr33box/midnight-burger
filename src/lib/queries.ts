@@ -141,6 +141,7 @@ export function listIngredients(includeInactive = true): Ingredient[] {
     name: String(r.name),
     extraPrice: Number(r.extra_price),
     isActive: Boolean(r.is_active),
+    isCore: Boolean(r.is_core),
     defaultChecked: Boolean(r.default_checked),
     sortOrder: Number(r.sort_order),
   }));
@@ -162,7 +163,8 @@ export function listProducts(includeInactive = false): Product[] {
     .prepare(
       `SELECT pi.product_id, pi.ingredient_id, pi.role, pi.custom_price, pi.sort_order,
               i.name AS ingredient_name, i.extra_price AS base_extra_price,
-              i.is_active AS ingredient_active, i.default_checked AS default_checked
+              i.is_active AS ingredient_active, i.is_core AS ingredient_is_core,
+              i.default_checked AS default_checked
        FROM product_ingredients pi
        JOIN ingredients i ON i.id = pi.ingredient_id
        ORDER BY pi.sort_order ASC, pi.id ASC`
@@ -184,6 +186,7 @@ export function listProducts(includeInactive = false): Product[] {
       role: String(r.role) as IngredientRole,
       extraPrice: effectivePrice,
       isActive: Boolean(r.ingredient_active),
+      isCore: Boolean(r.ingredient_is_core),
       defaultChecked: Boolean(r.default_checked),
       sortOrder: Number(r.sort_order),
     });
@@ -193,6 +196,10 @@ export function listProducts(includeInactive = false): Product[] {
   return productRows.map((p) => {
     const id = Number(p.id);
     const allLinks = linksByProduct.get(id) ?? [];
+    const unavailableCoreIngredients = allLinks
+      .filter((l) => l.role === 'default' && l.isCore && !l.isActive)
+      .map((l) => l.name);
+
     return {
       id,
       name: String(p.name),
@@ -206,6 +213,7 @@ export function listProducts(includeInactive = false): Product[] {
       ),
       extraIngredients: allLinks.filter((l) => l.role === 'extra' && l.isActive),
       allLinks,
+      unavailableCoreIngredients,
     };
   });
 }
@@ -605,14 +613,14 @@ export function cancelCustomerOrderInDb(
 export type SubmitReviewResult =
   | { ok: true; order: OrderRecord }
   | {
-      ok: false;
-      code:
-        | 'NOT_FOUND'
-        | 'FORBIDDEN'
-        | 'NOT_DELIVERED'
-        | 'ALREADY_REVIEWED'
-        | 'INVALID';
-    };
+    ok: false;
+    code:
+    | 'NOT_FOUND'
+    | 'FORBIDDEN'
+    | 'NOT_DELIVERED'
+    | 'ALREADY_REVIEWED'
+    | 'INVALID';
+  };
 
 export function submitOrderReviewInDb(params: {
   orderNumber: string;

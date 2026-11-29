@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Minus, Plus, X } from 'lucide-react';
+import { Check, Lock, Minus, Plus, X } from 'lucide-react';
 import type { Product } from '@/lib/types';
 
 interface BurgerCustomizeSheetProps {
@@ -37,13 +37,20 @@ export function BurgerCustomizeSheet({
   onClose,
   onConfirm,
 }: BurgerCustomizeSheetProps) {
-  const [removedIds, setRemovedIds] = useState<number[]>(initialRemovedIds);
+  const [removedIds, setRemovedIds] = useState<number[]>(() =>
+    initialRemovedIds.filter(
+      (id) =>
+        !product.defaultIngredients.some(
+          (d) => d.ingredientId === id && d.isCore
+        )
+    )
+  );
   const [addedIds, setAddedIds] = useState<number[]>(() =>
     editingSignature
       ? initialAddedIds
       : product.extraIngredients
-          .filter((ext) => ext.defaultChecked && ext.isActive)
-          .map((ext) => ext.ingredientId)
+        .filter((ext) => ext.defaultChecked && ext.isActive)
+        .map((ext) => ext.ingredientId)
   );
   const [quantity, setQuantity] = useState<number>(initialQuantity);
   const [splitSingleUnit, setSplitSingleUnit] = useState<boolean>(
@@ -53,6 +60,10 @@ export function BurgerCustomizeSheet({
   const isEditing = Boolean(editingSignature);
 
   const toggleDefaultIngredient = (ingredientId: number) => {
+    const ing = product.defaultIngredients.find(
+      (d) => d.ingredientId === ingredientId
+    );
+    if (ing?.isCore) return;
     setRemovedIds((prev) =>
       prev.includes(ingredientId)
         ? prev.filter((id) => id !== ingredientId)
@@ -177,6 +188,27 @@ export function BurgerCustomizeSheet({
             ) : (
               <div className="space-y-2">
                 {activeDefaultIngredients.map((ing) => {
+                  if (ing.isCore) {
+                    return (
+                      <div
+                        key={ing.ingredientId}
+                        className="w-full flex items-center justify-between p-3.5 rounded-2xl border bg-[#1f1f1f] border-orange-500/40 text-white"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="w-6 h-6 rounded-lg flex items-center justify-center bg-orange-500/20 border border-orange-500/40 text-orange-400">
+                            <Lock className="w-3.5 h-3.5" />
+                          </span>
+                          <span className="font-semibold text-sm">
+                            {ing.name}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-300">
+                          أساسي • لا يُحذف
+                        </span>
+                      </div>
+                    );
+                  }
+
                   const isKept = !removedIds.includes(ing.ingredientId);
                   return (
                     <button

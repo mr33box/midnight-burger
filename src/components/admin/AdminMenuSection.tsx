@@ -50,9 +50,11 @@ export function AdminMenuSection({
   // New ingredient inline form
   const [newIngName, setNewIngName] = useState('');
   const [newIngPrice, setNewIngPrice] = useState('0');
+  const [newIngCore, setNewIngCore] = useState(false);
   const [editingIng, setEditingIng] = useState<Ingredient | null>(null);
   const [ingEditName, setIngEditName] = useState('');
   const [ingEditPrice, setIngEditPrice] = useState('0');
+  const [ingEditCore, setIngEditCore] = useState(false);
 
   const openNewProductModal = () => {
     setEditingProduct(null);
@@ -185,11 +187,13 @@ export function AdminMenuSection({
         body: JSON.stringify({
           name: newIngName.trim(),
           extraPrice: Number(newIngPrice || 0),
+          isCore: newIngCore,
         }),
       });
       if (res.ok) {
         setNewIngName('');
         setNewIngPrice('0');
+        setNewIngCore(false);
         await onRefreshMenu();
       } else {
         const err = (await res.json()) as { error?: string };
@@ -209,6 +213,7 @@ export function AdminMenuSection({
         body: JSON.stringify({
           name: ingEditName.trim(),
           extraPrice: Number(ingEditPrice || 0),
+          isCore: ingEditCore,
         }),
       });
       setEditingIng(null);
@@ -263,6 +268,11 @@ export function AdminMenuSection({
                 }`}
               />
               <span>{ing.name}</span>
+              {ing.isCore && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-orange-500/20 text-orange-300">
+                  أساسي
+                </span>
+              )}
               <span className="text-[10px] opacity-80">
                 {ing.isActive ? 'متوفر' : 'نافذ'}
               </span>
@@ -329,12 +339,17 @@ export function AdminMenuSection({
                 />
                 <span
                   className={`absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                    product.isActive
-                      ? 'bg-emerald-500/90 text-black'
-                      : 'bg-red-500/90 text-white'
+                    !product.isActive ||
+                    product.unavailableCoreIngredients.length > 0
+                      ? 'bg-red-500/90 text-white'
+                      : 'bg-emerald-500/90 text-black'
                   }`}
                 >
-                  {product.isActive ? 'متوفر' : 'مخفي'}
+                  {!product.isActive
+                    ? 'مخفي'
+                    : product.unavailableCoreIngredients.length > 0
+                      ? `وصفة متوقفة (نفاد ${product.unavailableCoreIngredients.join('، ')})`
+                      : 'متوفر'}
                 </span>
                 <span className="absolute bottom-3 left-3 px-3 py-1 rounded-xl bg-black/80 text-orange-400 font-black text-sm">
                   {product.price} {currency}
@@ -430,6 +445,15 @@ export function AdminMenuSection({
                 className="w-full h-11 rounded-xl bg-[#111111] border border-white/10 px-3 text-sm text-white"
               />
             </div>
+            <label className="h-11 px-3 rounded-xl bg-[#111111] border border-white/10 inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={newIngCore}
+                onChange={(e) => setNewIngCore(e.target.checked)}
+                className="accent-orange-500"
+              />
+              <span>مكوّن أساسي</span>
+            </label>
             <button
               type="submit"
               disabled={busy}
@@ -463,6 +487,15 @@ export function AdminMenuSection({
                         onChange={(e) => setIngEditPrice(e.target.value)}
                         className="h-10 w-28 rounded-xl bg-[#111111] border border-orange-500 px-3 text-sm text-white"
                       />
+                      <label className="h-10 px-2.5 rounded-xl bg-[#111111] border border-white/15 inline-flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={ingEditCore}
+                          onChange={(e) => setIngEditCore(e.target.checked)}
+                          className="accent-orange-500"
+                        />
+                        <span>أساسي</span>
+                      </label>
                       <button
                         type="button"
                         onClick={() => handleSaveIngredient(ing.id)}
@@ -487,8 +520,13 @@ export function AdminMenuSection({
                           }`}
                         />
                         <div>
-                          <div className="text-sm font-bold text-white">
-                            {ing.name}
+                          <div className="text-sm font-bold text-white flex items-center gap-2">
+                            <span>{ing.name}</span>
+                            {ing.isCore && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 font-bold">
+                                مكوّن أساسي
+                              </span>
+                            )}
                           </div>
                           <div className="text-xs text-zinc-400">
                             سعر الإضافة:{' '}
@@ -508,6 +546,7 @@ export function AdminMenuSection({
                             setEditingIng(ing);
                             setIngEditName(ing.name);
                             setIngEditPrice(String(ing.extraPrice));
+                            setIngEditCore(ing.isCore);
                           }}
                           className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-zinc-200 cursor-pointer"
                         >

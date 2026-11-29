@@ -13,6 +13,7 @@ import {
   createOrderInDb,
   getRestaurantSettings,
   listIngredients,
+  listProducts,
 } from '@/lib/queries';
 import { isValidAlgerianPhone, normalizeAlgerianPhone } from '@/lib/security';
 import type { CartItemInput } from '@/lib/types';
@@ -104,6 +105,40 @@ export async function POST(request: NextRequest) {
         { error: 'لم يتم العثور على منتجات صالحة في الطلب.' },
         { status: 400 }
       );
+    }
+
+    // Enforce core meat/recipe availability & non-removable core ingredients
+    const allProducts = listProducts(true);
+    const productById = new Map(allProducts.map((p) => [p.id, p]));
+    for (const item of sanitizedItems) {
+      const prod = productById.get(item.productId);
+      if (!prod || !prod.isActive) {
+        return NextResponse.json(
+          { error: 'عذراً، أحد المنتجات المختارة غير متوفر حالياً.' },
+          { status: 409 }
+        );
+      }
+      if (prod.unavailableCoreIngredients.length > 0) {
+        return NextResponse.json(
+          {
+            error: `عذراً، وصفة "${prod.name}" متوقفة حالياً لنفاد مكون أساسي (${prod.unavailableCoreIngredients.join('، ')}).`,
+          },
+          { status: 409 }
+        );
+      }
+      const forbiddenRemovals = prod.defaultIngredients
+        .filter(
+          (d) => d.isCore && item.removedIngredientIds.includes(d.ingredientId)
+        )
+        .map((d) => d.name);
+      if (forbiddenRemovals.length > 0) {
+        return NextResponse.json(
+          {
+            error: `لا يمكن إزالة المكون الأساسي (${forbiddenRemovals.join('، ')}) لأنه جزء أساسي من وصفة ${prod.name}.`,
+          },
+          { status: 400 }
+        );
+      }
     }
 
     // Enforce ingredient availability on server: reject orders requesting out-of-stock extras
