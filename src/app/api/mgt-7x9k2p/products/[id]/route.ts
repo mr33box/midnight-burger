@@ -7,7 +7,8 @@ import {
 import { logAuditEvent } from '@/lib/audit';
 import { requireAdminApi } from '@/lib/auth';
 import { getDb } from '@/lib/db';
-import { listProducts } from '@/lib/queries';
+import { listIngredients, listProducts } from '@/lib/queries';
+import { publishRealtime } from '@/lib/realtime';
 import { getClientIp } from '@/lib/security';
 
 export async function PATCH(
@@ -89,6 +90,11 @@ export async function PATCH(
     });
 
     const updated = listProducts(true).find((p) => p.id === productId);
+    publishRealtime({
+      type: 'menu:updated',
+      products: listProducts(true),
+      ingredients: listIngredients(true),
+    });
     return NextResponse.json({ product: updated });
   } catch (error) {
     db.exec('ROLLBACK');
@@ -121,6 +127,12 @@ export async function DELETE(
     ipAddress: getClientIp(request),
     userAgent: request.headers.get('user-agent'),
     details: { productId },
+  });
+
+  publishRealtime({
+    type: 'menu:updated',
+    products: listProducts(true),
+    ingredients: listIngredients(true),
   });
 
   return NextResponse.json({ ok: true });

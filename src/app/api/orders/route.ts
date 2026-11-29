@@ -9,7 +9,12 @@ import {
 } from '@/lib/auth';
 import { computeRestaurantStatus } from '@/lib/hours';
 import { publishRealtime } from '@/lib/realtime';
-import { createOrderInDb, getRestaurantSettings } from '@/lib/queries';
+import {
+  createOrderInDb,
+  getRestaurantSettings,
+  listIngredients,
+} from '@/lib/queries';
+import { isValidAlgerianPhone, normalizeAlgerianPhone } from '@/lib/security';
 import type { CartItemInput } from '@/lib/types';
 
 export async function POST(request: NextRequest) {
@@ -42,7 +47,8 @@ export async function POST(request: NextRequest) {
 
     const name = body.customer?.name?.trim() ?? '';
     const roomNumber = body.customer?.roomNumber?.trim() ?? '';
-    const phone = body.customer?.phone?.trim() ?? '';
+    const rawPhone = body.customer?.phone ?? '';
+    const phone = normalizeAlgerianPhone(rawPhone);
 
     if (name.length < 2) {
       return NextResponse.json(
@@ -53,6 +59,15 @@ export async function POST(request: NextRequest) {
     if (roomNumber.length < 1) {
       return NextResponse.json(
         { error: 'رقم الغرفة إجباري للتوصيل.' },
+        { status: 400 }
+      );
+    }
+    if (!isValidAlgerianPhone(phone)) {
+      return NextResponse.json(
+        {
+          error:
+            'رقم الهاتف إجباري ولازم يكون رقم جزائري صحيح من 10 أرقام يبدأ بـ 05 أو 06 أو 07.',
+        },
         { status: 400 }
       );
     }
@@ -91,11 +106,31 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Bind order to a verified HTTP-only customer session
+    // Enforce ingredient availability on server: reject orders requesting out-of-stock extras
+    const allIngredients = listIngredients(true);
+    const unavailableIngMap = new Map(
+      allIngredients.filter((i) => !i.isActive).map((i) => [i.id, i.name])
+    );
+    const requestedUnavailable: string[] = [];
+    for (const item of sanitizedItems) {
+      for (const ingId of item.addedIngredientIds) {
+        const name = unavailableIngMap.get(ingId);
+        if (name && !requestedUnavailable.includes(name)) {
+          requestedUnavailable.push(name);
+        }
+      }
+    }
+    if (requestedUnavailable.length > 0) {
+      return NextResponse.json(
+        {
+          error: `عذراً، بعض الإضافات غير متوفرة حالياً: ${requestedUnavailable.join('، ')}`,
+        },
+        { status: 409 }
+      );
+    }
+
     const existingSession = getCustomerSessionFromRequest(request);
-    const issued = existingSession
-      ? null
-      : createCustomerSessionToken();
+    const issued = existingSession ? null : createCustomerSessionToken();
     const customerSessionId = existingSession
       ? existingSession.sessionId
       : issued!.sessionId;
@@ -109,7 +144,6 @@ export async function POST(request: NextRequest) {
 
     publishRealtime({ type: 'order:created', order });
 
-    // Strip internal customerSessionId from JSON payload if not needed, or keep safe
     const safeOrder = { ...order, customerSessionId: undefined };
     const response = NextResponse.json({ order: safeOrder }, { status: 201 });
 

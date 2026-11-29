@@ -8,6 +8,7 @@ import { logAuditEvent } from '@/lib/audit';
 import { requireAdminApi } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { listIngredients, listProducts } from '@/lib/queries';
+import { publishRealtime } from '@/lib/realtime';
 import { getClientIp } from '@/lib/security';
 
 export async function GET(request: NextRequest) {
@@ -86,6 +87,11 @@ export async function POST(request: NextRequest) {
       });
 
       const created = listProducts(true).find((p) => p.id === productId);
+      publishRealtime({
+        type: 'menu:updated',
+        products: listProducts(true),
+        ingredients: listIngredients(true),
+      });
       return NextResponse.json({ product: created }, { status: 201 });
     } catch (err) {
       db.exec('ROLLBACK');

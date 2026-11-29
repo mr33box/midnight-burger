@@ -10,6 +10,7 @@ import {
   MessageSquare,
   QrCode,
   Save,
+  Star,
   Volume2,
 } from 'lucide-react';
 import type {
@@ -19,58 +20,102 @@ import type {
 } from '@/lib/types';
 
 export function AdminFeedbackSection({ orders }: { orders: OrderRecord[] }) {
-  const feedbackOrders = orders.filter(
+  const reviewedOrders = orders.filter((o) => Boolean(o.review));
+  const instructionOrders = orders.filter(
     (o) => o.notes && o.notes.trim().length > 0
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-base font-extrabold text-white flex items-center gap-2">
-          <MessageSquare className="w-4 h-4 text-orange-400" />
-          آراء وملاحظات الزبائن ({feedbackOrders.length})
-        </h3>
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-extrabold text-white flex items-center gap-2">
+            <Star className="w-4 h-4 text-orange-400 fill-orange-400" />
+            تقييمات الزبائن بعد التوصيل ({reviewedOrders.length})
+          </h3>
+        </div>
+
+        {reviewedOrders.length === 0 ? (
+          <div className="bg-[#181818] border border-white/8 rounded-2xl p-8 text-center text-sm text-zinc-400">
+            لا توجد تقييمات مرسلة بعد التوصيل حتى الآن.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {reviewedOrders.map((o) => (
+              <div
+                key={o.id}
+                className="bg-[#181818] border border-orange-500/25 rounded-2xl p-4 space-y-2.5"
+              >
+                <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2">
+                    <span
+                      dir="ltr"
+                      className="font-mono font-black text-orange-400 bg-orange-500/15 px-2.5 py-0.5 rounded-lg"
+                    >
+                      #{o.orderNumber}
+                    </span>
+                    <span className="flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star
+                          key={n}
+                          className={`w-3.5 h-3.5 ${
+                            n <= o.review!.rating
+                              ? 'text-orange-400 fill-orange-400'
+                              : 'text-zinc-600'
+                          }`}
+                        />
+                      ))}
+                    </span>
+                  </div>
+                  <span className="text-zinc-400">
+                    {new Intl.DateTimeFormat('ar-DZ', {
+                      timeZone: 'Africa/Algiers',
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                    }).format(new Date(o.review!.createdAt))}
+                  </span>
+                </div>
+
+                <p className="text-sm font-semibold text-white bg-[#121212] border border-white/6 rounded-xl p-3">
+                  “{o.review!.comment}”
+                </p>
+
+                <div className="flex items-center justify-between text-xs text-zinc-400">
+                  <span>
+                    {o.customerName} — غرفة {o.roomNumber}
+                  </span>
+                  <span>{o.total} دج</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      {feedbackOrders.length === 0 ? (
-        <div className="bg-[#181818] border border-white/8 rounded-2xl p-10 text-center text-sm text-zinc-400">
-          ما كاين حتى ملاحظة من الزبائن حالياً.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {feedbackOrders.map((o) => (
-            <div
-              key={o.id}
-              className="bg-[#181818] border border-white/8 rounded-2xl p-4 space-y-2.5"
-            >
-              <div className="flex items-center justify-between text-xs">
-                <span
-                  dir="ltr"
-                  className="font-mono font-black text-orange-400 bg-orange-500/15 px-2.5 py-0.5 rounded-lg"
-                >
-                  #{o.orderNumber}
-                </span>
-                <span className="text-zinc-400">
-                  {new Intl.DateTimeFormat('ar-DZ', {
-                    timeZone: 'Africa/Algiers',
-                    dateStyle: 'short',
-                    timeStyle: 'short',
-                  }).format(new Date(o.createdAt))}
-                </span>
+      {instructionOrders.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-sm font-bold text-zinc-400 flex items-center gap-2">
+            <MessageSquare className="w-4 h-4 text-zinc-400" />
+            ملاحظات التحضير (رومارك) ({instructionOrders.length})
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {instructionOrders.slice(0, 12).map((o) => (
+              <div
+                key={`note-${o.id}`}
+                className="bg-[#161616] border border-white/6 rounded-2xl p-3.5 space-y-1.5 text-xs"
+              >
+                <div className="flex items-center justify-between text-zinc-400">
+                  <span dir="ltr" className="font-mono font-bold text-orange-400">
+                    #{o.orderNumber}
+                  </span>
+                  <span>
+                    {o.customerName} (غرفة {o.roomNumber})
+                  </span>
+                </div>
+                <p className="text-zinc-200">{o.notes}</p>
               </div>
-
-              <p className="text-sm font-semibold text-white bg-[#121212] border border-white/6 rounded-xl p-3">
-                “{o.notes}”
-              </p>
-
-              <div className="flex items-center justify-between text-xs text-zinc-400">
-                <span>
-                  {o.customerName} — غرفة {o.roomNumber}
-                </span>
-                <span>{o.total} دج</span>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </div>

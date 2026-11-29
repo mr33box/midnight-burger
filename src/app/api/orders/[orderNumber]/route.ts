@@ -46,6 +46,7 @@ export async function GET(
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
         items: order.items,
+        review: order.review,
       },
     },
     { headers: { 'Cache-Control': 'no-store' } }

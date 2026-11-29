@@ -93,6 +93,15 @@ export function validateStrongPassword(password: string): string | null {
   return null;
 }
 
+export function normalizeAlgerianPhone(raw: string): string {
+  return raw.trim().replace(/[\s\-().]/g, '');
+}
+
+export function isValidAlgerianPhone(raw: string): boolean {
+  const normalized = normalizeAlgerianPhone(raw);
+  return /^0[567]\d{8}$/.test(normalized);
+}
+
 /**
  * Extracts client IP safely, preferring Cloudflare / reverse-proxy headers.
  */

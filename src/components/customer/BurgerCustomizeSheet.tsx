@@ -42,7 +42,7 @@ export function BurgerCustomizeSheet({
     editingSignature
       ? initialAddedIds
       : product.extraIngredients
-          .filter((ext) => ext.defaultChecked)
+          .filter((ext) => ext.defaultChecked && ext.isActive)
           .map((ext) => ext.ingredientId)
   );
   const [quantity, setQuantity] = useState<number>(initialQuantity);
@@ -68,7 +68,14 @@ export function BurgerCustomizeSheet({
     );
   };
 
-  const extrasTotal = product.extraIngredients
+  const activeDefaultIngredients = product.defaultIngredients.filter(
+    (ing) => ing.isActive
+  );
+  const activeExtraIngredients = product.extraIngredients.filter(
+    (ext) => ext.isActive
+  );
+
+  const extrasTotal = activeExtraIngredients
     .filter((ext) => addedIds.includes(ext.ingredientId))
     .reduce((sum, ext) => sum + ext.extraPrice, 0);
 
@@ -132,22 +139,20 @@ export function BurgerCustomizeSheet({
                 <button
                   type="button"
                   onClick={() => setSplitSingleUnit(true)}
-                  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                    splitSingleUnit
-                      ? 'bg-orange-500 text-black border-orange-400'
-                      : 'bg-[#1e1e1e] text-zinc-300 border-white/10 hover:border-white/25'
-                  }`}
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${splitSingleUnit
+                    ? 'bg-orange-500 text-black border-orange-400'
+                    : 'bg-[#1e1e1e] text-zinc-300 border-white/10 hover:border-white/25'
+                    }`}
                 >
                   عدّل حبة وحدة برك
                 </button>
                 <button
                   type="button"
                   onClick={() => setSplitSingleUnit(false)}
-                  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                    !splitSingleUnit
-                      ? 'bg-orange-500 text-black border-orange-400'
-                      : 'bg-[#1e1e1e] text-zinc-300 border-white/10 hover:border-white/25'
-                  }`}
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${!splitSingleUnit
+                    ? 'bg-orange-500 text-black border-orange-400'
+                    : 'bg-[#1e1e1e] text-zinc-300 border-white/10 hover:border-white/25'
+                    }`}
                 >
                   عدّل كامل ({editingGroupQty})
                 </button>
@@ -167,37 +172,34 @@ export function BurgerCustomizeSheet({
               </span>
             </div>
 
-            {product.defaultIngredients.length === 0 ? (
+            {activeDefaultIngredients.length === 0 ? (
               <p className="text-xs text-zinc-500">لا توجد مكونات أساسية</p>
             ) : (
               <div className="space-y-2">
-                {product.defaultIngredients.map((ing) => {
+                {activeDefaultIngredients.map((ing) => {
                   const isKept = !removedIds.includes(ing.ingredientId);
                   return (
                     <button
                       key={ing.ingredientId}
                       type="button"
                       onClick={() => toggleDefaultIngredient(ing.ingredientId)}
-                      className={`w-full flex items-center justify-between p-3.5 rounded-2xl border transition cursor-pointer ${
-                        isKept
-                          ? 'bg-[#1f1f1f] border-orange-500/35 text-white'
-                          : 'bg-[#151515] border-white/5 text-zinc-500'
-                      }`}
+                      className={`w-full flex items-center justify-between p-3.5 rounded-2xl border transition cursor-pointer ${isKept
+                        ? 'bg-[#1f1f1f] border-orange-500/35 text-white'
+                        : 'bg-[#151515] border-white/5 text-zinc-500'
+                        }`}
                     >
                       <div className="flex items-center gap-3">
                         <span
-                          className={`w-6 h-6 rounded-lg flex items-center justify-center border transition ${
-                            isKept
-                              ? 'bg-orange-500 border-orange-400 text-black'
-                              : 'bg-transparent border-zinc-600 text-transparent'
-                          }`}
+                          className={`w-6 h-6 rounded-lg flex items-center justify-center border transition ${isKept
+                            ? 'bg-orange-500 border-orange-400 text-black'
+                            : 'bg-transparent border-zinc-600 text-transparent'
+                            }`}
                         >
                           <Check className="w-4 h-4 stroke-[3]" />
                         </span>
                         <span
-                          className={`font-semibold text-sm ${
-                            !isKept ? 'line-through' : ''
-                          }`}
+                          className={`font-semibold text-sm ${!isKept ? 'line-through' : ''
+                            }`}
                         >
                           {ing.name}
                         </span>
@@ -224,43 +226,40 @@ export function BurgerCustomizeSheet({
               </span>
             </div>
 
-            {product.extraIngredients.length === 0 ? (
+            {activeExtraIngredients.length === 0 ? (
               <p className="text-xs text-zinc-500">
-                لا توجد إضافات اختيارية لهذا البرغر
+                لا توجد إضافات اختيارية متوفرة حالياً لهذا البرغر
               </p>
             ) : (
               <div className="space-y-2">
-                {product.extraIngredients.map((ext) => {
+                {activeExtraIngredients.map((ext) => {
                   const isAdded = addedIds.includes(ext.ingredientId);
                   return (
                     <button
                       key={ext.ingredientId}
                       type="button"
                       onClick={() => toggleExtraIngredient(ext.ingredientId)}
-                      className={`w-full flex items-center justify-between p-3.5 rounded-2xl border transition cursor-pointer ${
-                        isAdded
-                          ? 'bg-orange-500/12 border-orange-500 text-white'
-                          : 'bg-[#1b1b1b] border-white/8 text-zinc-200 hover:border-white/20'
-                      }`}
+                      className={`w-full flex items-center justify-between p-3.5 rounded-2xl border transition cursor-pointer ${isAdded
+                        ? 'bg-orange-500/12 border-orange-500 text-white'
+                        : 'bg-[#1b1b1b] border-white/8 text-zinc-200 hover:border-white/20'
+                        }`}
                     >
                       <div className="flex items-center gap-3">
                         <span
-                          className={`w-6 h-6 rounded-lg flex items-center justify-center border transition ${
-                            isAdded
-                              ? 'bg-orange-500 border-orange-400 text-black'
-                              : 'bg-transparent border-zinc-600 text-transparent'
-                          }`}
+                          className={`w-6 h-6 rounded-lg flex items-center justify-center border transition ${isAdded
+                            ? 'bg-orange-500 border-orange-400 text-black'
+                            : 'bg-transparent border-zinc-600 text-transparent'
+                            }`}
                         >
                           <Check className="w-4 h-4 stroke-[3]" />
                         </span>
                         <span className="font-semibold text-sm">{ext.name}</span>
                       </div>
                       <span
-                        className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                          ext.extraPrice > 0
-                            ? 'bg-orange-500/20 text-orange-300'
-                            : 'bg-white/5 text-zinc-400'
-                        }`}
+                        className={`text-xs font-bold px-2.5 py-1 rounded-full ${ext.extraPrice > 0
+                          ? 'bg-orange-500/20 text-orange-300'
+                          : 'bg-white/5 text-zinc-400'
+                          }`}
                       >
                         {ext.extraPrice > 0
                           ? `+${ext.extraPrice} ${currency}`
@@ -323,8 +322,8 @@ export function BurgerCustomizeSheet({
                 {!isRestaurantOpen
                   ? 'الطلب غير متاح حالياً'
                   : isEditing
-                  ? 'حفظ التعديلات'
-                  : 'أضف للطلب'}
+                    ? 'حفظ التعديلات'
+                    : 'أضف للطلب'}
               </span>
               <span>
                 {unitPrice *

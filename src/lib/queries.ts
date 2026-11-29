@@ -14,6 +14,7 @@ import type {
   OrderItemCustomizationRecord,
   OrderItemRecord,
   OrderRecord,
+  OrderReviewRecord,
   OrderStatus,
   Product,
   ProductIngredientConfig,
@@ -151,10 +152,10 @@ export function listProducts(includeInactive = false): Product[] {
     includeInactive
       ? db.prepare('SELECT * FROM products ORDER BY sort_order ASC, id ASC').all()
       : db
-          .prepare(
-            'SELECT * FROM products WHERE is_active = 1 ORDER BY sort_order ASC, id ASC'
-          )
-          .all()
+        .prepare(
+          'SELECT * FROM products WHERE is_active = 1 ORDER BY sort_order ASC, id ASC'
+        )
+        .all()
   ) as Record<string, unknown>[];
 
   const linkRows = db
@@ -200,7 +201,9 @@ export function listProducts(includeInactive = false): Product[] {
       imageUrl: String(p.image_url),
       isActive: Boolean(p.is_active),
       sortOrder: Number(p.sort_order),
-      defaultIngredients: allLinks.filter((l) => l.role === 'default'),
+      defaultIngredients: allLinks.filter(
+        (l) => l.role === 'default' && (includeInactive || l.isActive)
+      ),
       extraIngredients: allLinks.filter((l) => l.role === 'extra' && l.isActive),
       allLinks,
     };
@@ -213,8 +216,8 @@ export function listOffers(includeInactive = false): Offer[] {
     includeInactive
       ? db.prepare('SELECT * FROM offers ORDER BY id DESC').all()
       : db
-          .prepare('SELECT * FROM offers WHERE is_active = 1 ORDER BY id DESC')
-          .all()
+        .prepare('SELECT * FROM offers WHERE is_active = 1 ORDER BY id DESC')
+        .all()
   ) as Record<string, unknown>[];
 
   const offerProdRows = db
@@ -312,6 +315,24 @@ function hydrateOrders(orderRows: Record<string, unknown>[]): OrderRecord[] {
     itemsByOrder.set(oid, list);
   }
 
+  const reviewRows = db
+    .prepare(
+      `SELECT * FROM order_reviews WHERE order_id IN (${placeholders})`
+    )
+    .all(...orderIds) as Record<string, unknown>[];
+
+  const reviewByOrder = new Map<number, OrderReviewRecord>();
+  for (const r of reviewRows) {
+    reviewByOrder.set(Number(r.order_id), {
+      id: Number(r.id),
+      orderId: Number(r.order_id),
+      orderNumber: String(r.order_number),
+      rating: Number(r.rating),
+      comment: String(r.comment),
+      createdAt: String(r.created_at),
+    });
+  }
+
   return orderRows.map((o) => {
     let appliedOffers: AppliedOfferSummary[] = [];
     try {
@@ -340,6 +361,7 @@ function hydrateOrders(orderRows: Record<string, unknown>[]): OrderRecord[] {
       createdAt: String(o.created_at),
       updatedAt: String(o.updated_at),
       items: itemsByOrder.get(Number(o.id)) ?? [],
+      review: reviewByOrder.get(Number(o.id)) ?? null,
     };
   });
 }
@@ -580,6 +602,90 @@ export function cancelCustomerOrderInDb(
   }
 }
 
+export type SubmitReviewResult =
+  | { ok: true; order: OrderRecord }
+  | {
+      ok: false;
+      code:
+        | 'NOT_FOUND'
+        | 'FORBIDDEN'
+        | 'NOT_DELIVERED'
+        | 'ALREADY_REVIEWED'
+        | 'INVALID';
+    };
+
+export function submitOrderReviewInDb(params: {
+  orderNumber: string;
+  customerSessionId: string;
+  rating: number;
+  comment: string;
+}): SubmitReviewResult {
+  const cleanComment = params.comment.trim();
+  const cleanRating = Math.min(5, Math.max(1, Math.round(params.rating || 5)));
+  if (cleanComment.length < 2 || cleanComment.length > 500) {
+    return { ok: false, code: 'INVALID' };
+  }
+
+  const db = getDb();
+  const now = new Date().toISOString();
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const orderRow = db
+      .prepare(
+        'SELECT id, customer_session_id, status FROM orders WHERE order_number = ?'
+      )
+      .get(params.orderNumber) as
+      | { id: number; customer_session_id: string | null; status: OrderStatus }
+      | undefined;
+
+    if (!orderRow) {
+      db.exec('ROLLBACK');
+      return { ok: false, code: 'NOT_FOUND' };
+    }
+
+    if (
+      !orderRow.customer_session_id ||
+      orderRow.customer_session_id !== params.customerSessionId
+    ) {
+      db.exec('ROLLBACK');
+      return { ok: false, code: 'FORBIDDEN' };
+    }
+
+    if (orderRow.status !== 'delivered') {
+      db.exec('ROLLBACK');
+      return { ok: false, code: 'NOT_DELIVERED' };
+    }
+
+    const existing = db
+      .prepare('SELECT id FROM order_reviews WHERE order_id = ?')
+      .get(orderRow.id) as { id: number } | undefined;
+
+    if (existing) {
+      db.exec('ROLLBACK');
+      return { ok: false, code: 'ALREADY_REVIEWED' };
+    }
+
+    db.prepare(
+      `INSERT INTO order_reviews (order_id, order_number, customer_session_id, rating, comment, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(
+      orderRow.id,
+      params.orderNumber,
+      params.customerSessionId,
+      cleanRating,
+      cleanComment,
+      now
+    );
+
+    db.exec('COMMIT');
+    return { ok: true, order: getOrderById(orderRow.id)! };
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
 export function getAdminStats(): AdminStats {
   const db = getDb();
   const todayPrefix = getAlgiersTodayDatePrefix();
@@ -665,10 +771,10 @@ export function getAdminStats(): AdminStats {
          LIMIT 5`
       )
       .all(...todayOrderIds) as {
-      product_name: string;
-      qty: number;
-      rev: number;
-    }[];
+        product_name: string;
+        qty: number;
+        rev: number;
+      }[];
     topProducts = rows.map((r) => ({
       name: r.product_name,
       quantity: Number(r.qty),

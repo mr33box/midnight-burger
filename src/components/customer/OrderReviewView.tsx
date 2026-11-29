@@ -51,6 +51,13 @@ export function OrderReviewView({
       setError('رقم الغرفة إجباري باش نوصلولك الطلب.');
       return;
     }
+    const cleanPhone = customer.phone.trim().replace(/[\s\-().]/g, '');
+    if (!/^0[567]\d{8}$/.test(cleanPhone)) {
+      setError(
+        'رقم الهاتف إجباري ولازم يكون رقم جزائري صحيح من 10 أرقام يبدأ بـ 05 أو 06 أو 07.'
+      );
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
@@ -217,38 +224,45 @@ export function OrderReviewView({
               className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"
             >
               <Phone className="w-3.5 h-3.5 text-orange-400" />
-              <span>رقم الهاتف (اختياري)</span>
+              <span>رقم الهاتف</span>
+              <span className="text-orange-400">*</span>
             </label>
             <input
               id="cust-phone"
               type="tel"
+              required
+              inputMode="numeric"
+              maxLength={10}
               dir="ltr"
               value={customer.phone}
               onChange={(e) =>
-                onCustomerChange({ ...customer, phone: e.target.value })
+                onCustomerChange({
+                  ...customer,
+                  phone: e.target.value.replace(/[^\d]/g, '').slice(0, 10),
+                })
               }
-              placeholder="06XXXXXXXX"
+              placeholder="05XXXXXXXX / 06XXXXXXXX / 07XXXXXXXX"
               className="w-full h-11 rounded-xl bg-[#111111] border border-white/10 focus:border-orange-500 focus:outline-none px-3.5 text-sm text-white text-right placeholder:text-zinc-500"
             />
           </div>
         </div>
       </div>
 
-      {/* Customer Notes / Feedback Field */}
+      {/* Customer Special Order Instructions Field */}
       <div className="bg-[#181818] border border-white/8 rounded-2xl p-4 space-y-2">
         <label
           htmlFor="order-notes"
           className="text-sm font-bold text-white flex items-center gap-2"
         >
           <MessageSquare className="w-4 h-4 text-orange-400" />
-          عطينا رايك ولا رومارك
+          رومارك
         </label>
         <textarea
           id="order-notes"
           rows={2}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="مثال: كثرلي الهريسة، ولا عيطلي كي توصل قدام الباب..."
+          placeholder="ملاحظة خاصة بالطلب (اختياري): مثلاً كثرلي الهريسة أو عيطلي قدام الباب..."
           className="w-full rounded-xl bg-[#111111] border border-white/10 focus:border-orange-500 focus:outline-none p-3 text-sm text-white placeholder:text-zinc-500 resize-none"
         />
       </div>

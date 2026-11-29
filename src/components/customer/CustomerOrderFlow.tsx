@@ -4,14 +4,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Clock,
-  Flame,
-  MapPin,
   Percent,
   Plus,
   Receipt,
   ShoppingBag,
-  Tag,
-  Truck,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import {
@@ -219,6 +215,35 @@ export function CustomerOrderFlow({
       }
     });
 
+    source.addEventListener('menu:updated', (e) => {
+      try {
+        const data = JSON.parse((e as MessageEvent).data) as {
+          products?: Product[];
+          ingredients?: Array<{ id: number }>;
+        };
+        if (Array.isArray(data.products)) {
+          const nextProducts = data.products;
+          setProducts(nextProducts);
+          setCustomizingProduct((prev) =>
+            prev ? nextProducts.find((p) => p.id === prev.id) ?? null : null
+          );
+        }
+        if (Array.isArray(data.ingredients)) {
+          const activeIngredientIds = new Set(data.ingredients.map((i) => i.id));
+          setCartItems((prev) =>
+            prev.map((item) => ({
+              ...item,
+              addedIngredientIds: item.addedIngredientIds.filter((id) =>
+                activeIngredientIds.has(id)
+              ),
+            }))
+          );
+        }
+      } catch {
+        // ignore
+      }
+    });
+
     return () => {
       source.close();
     };
@@ -418,6 +443,12 @@ export function CustomerOrderFlow({
     }
   };
 
+  const handleOrderUpdated = useCallback((updated: OrderRecord) => {
+    setMyOrders((prev) =>
+      prev.map((o) => (o.orderNumber === updated.orderNumber ? updated : o))
+    );
+  }, []);
+
   const formatCountdown = (sec: number | null) => {
     if (!sec || sec <= 0) return '';
     const h = Math.floor(sec / 3600);
@@ -464,9 +495,8 @@ export function CustomerOrderFlow({
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
                 <span
-                  className={`w-2 h-2 rounded-full ${
-                    status.isOpen ? 'bg-emerald-400' : 'bg-red-500'
-                  }`}
+                  className={`w-2 h-2 rounded-full ${status.isOpen ? 'bg-emerald-400' : 'bg-red-500'
+                    }`}
                 />
                 <span>{status.isOpen ? 'مفتوح الآن' : 'غير متاح'}</span>
                 <span>•</span>
@@ -478,34 +508,25 @@ export function CustomerOrderFlow({
           </button>
 
           <div className="flex items-center gap-2">
-            {customer.roomNumber && (
-              <span className="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/8 text-[11px] font-bold text-zinc-300 items-center gap-1">
-                <MapPin className="w-3 h-3 text-orange-400" />
-                <span>غرفة {customer.roomNumber}</span>
-              </span>
-            )}
-
             <button
               type="button"
               onClick={() => {
                 void refreshMyOrders();
                 setStep('my-orders');
               }}
-              className={`relative px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                step === 'my-orders'
-                  ? 'bg-orange-500 text-black border-orange-400'
-                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-zinc-200'
-              }`}
+              className={`relative px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${step === 'my-orders'
+                ? 'bg-orange-500 text-black border-orange-400'
+                : 'bg-white/5 hover:bg-white/10 border-white/10 text-zinc-200'
+                }`}
             >
               <Receipt className="w-4 h-4" />
               <span>طلباتي</span>
               {activeOrdersCount > 0 && (
                 <span
-                  className={`min-w-4 h-4 px-1 rounded-full text-[10px] font-black flex items-center justify-center ${
-                    step === 'my-orders'
-                      ? 'bg-black text-orange-400'
-                      : 'bg-orange-500 text-black'
-                  }`}
+                  className={`min-w-4 h-4 px-1 rounded-full text-[10px] font-black flex items-center justify-center ${step === 'my-orders'
+                    ? 'bg-black text-orange-400'
+                    : 'bg-orange-500 text-black'
+                    }`}
                 >
                   {activeOrdersCount}
                 </span>
@@ -570,36 +591,19 @@ export function CustomerOrderFlow({
                   </span>
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${
-                    status.isOpen
-                      ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                      : 'bg-red-500/15 border-red-500/30 text-red-300'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${status.isOpen
+                    ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                    : 'bg-red-500/15 border-red-500/30 text-red-300'
+                    }`}
                 >
                   <span
-                    className={`w-2 h-2 rounded-full ${
-                      status.isOpen
-                        ? 'bg-emerald-400 animate-pulse'
-                        : 'bg-red-500'
-                    }`}
+                    className={`w-2 h-2 rounded-full ${status.isOpen
+                      ? 'bg-emerald-400 animate-pulse'
+                      : 'bg-red-500'
+                      }`}
                   />
                   {status.isOpen ? 'مفتوح الآن' : 'غير متاح حالياً'}
                 </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 text-center text-[11px] text-zinc-300">
-                <div className="py-2 px-1.5 rounded-xl bg-[#121212] border border-white/6 flex items-center justify-center gap-1.5">
-                  <Flame className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-                  <span>سخون وطازج</span>
-                </div>
-                <div className="py-2 px-1.5 rounded-xl bg-[#121212] border border-white/6 flex items-center justify-center gap-1.5">
-                  <Truck className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-                  <span>توصيل للغرفة</span>
-                </div>
-                <div className="py-2 px-1.5 rounded-xl bg-[#121212] border border-white/6 flex items-center justify-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-                  <span>أسعار للطلبة</span>
-                </div>
               </div>
             </div>
           </section>
@@ -705,16 +709,6 @@ export function CustomerOrderFlow({
                       <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">
                         {product.description}
                       </p>
-                      <div className="flex flex-wrap gap-1 pt-0.5">
-                        {product.defaultIngredients.map((ing) => (
-                          <span
-                            key={ing.ingredientId}
-                            className="text-[10px] px-2 py-0.5 rounded-md bg-white/5 text-zinc-300"
-                          >
-                            {ing.name}
-                          </span>
-                        ))}
-                      </div>
 
                       <div className="flex items-center justify-between pt-1.5">
                         <span className="text-base font-black text-orange-400">
@@ -814,6 +808,7 @@ export function CustomerOrderFlow({
             setStep('my-orders');
           }}
           onCancelOrder={handleCancelOrder}
+          onOrderUpdated={handleOrderUpdated}
         />
       )}
 

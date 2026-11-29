@@ -260,6 +260,21 @@ export function AdminDashboard({
       }
     });
 
+    source.addEventListener('menu:updated', (e) => {
+      try {
+        const parsed = JSON.parse((e as MessageEvent).data) as {
+          products: Product[];
+          ingredients: Ingredient[];
+        };
+        if (Array.isArray(parsed.products) && Array.isArray(parsed.ingredients)) {
+          setProducts(parsed.products);
+          setIngredients(parsed.ingredients);
+        }
+      } catch {
+        // ignore
+      }
+    });
+
     source.onerror = () => {
       setStreamConnected(false);
     };

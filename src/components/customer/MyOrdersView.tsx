@@ -254,7 +254,9 @@ export function MyOrdersView({
                       className="px-3.5 py-2 rounded-xl bg-white/8 hover:bg-white/12 text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5 text-orange-400" />
-                      تتبع التفاصيل
+                      {order.status === 'delivered' && !order.review
+                        ? 'تقييم الطلب'
+                        : 'تتبع التفاصيل'}
                     </button>
 
                     {canCancel ? (

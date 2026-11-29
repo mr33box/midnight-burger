@@ -1,5 +1,7 @@
 import type {
+  Ingredient,
   OrderRecord,
+  Product,
   RestaurantSettings,
   RestaurantStatus,
 } from './types';
@@ -15,6 +17,11 @@ export type RealtimeEvent =
       type: 'settings:updated';
       settings: RestaurantSettings;
       status: RestaurantStatus;
+    }
+  | {
+      type: 'menu:updated';
+      products: Product[];
+      ingredients: Ingredient[];
     };
 
 type Listener = (event: RealtimeEvent) => void;

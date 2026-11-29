@@ -24,7 +24,21 @@ export async function GET(request: NextRequest) {
           return;
         }
 
-        // Only push order events that strictly belong to this customer's session
+        if (evt.type === 'menu:updated') {
+          // Send only active products & ingredients to customer clients
+          send('menu:updated', {
+            products: evt.products
+              .filter((p) => p.isActive)
+              .map((p) => ({
+                ...p,
+                defaultIngredients: p.defaultIngredients.filter((d) => d.isActive),
+                extraIngredients: p.extraIngredients.filter((e) => e.isActive),
+              })),
+            ingredients: evt.ingredients.filter((i) => i.isActive),
+          });
+          return;
+        }
+
         if (
           session?.sessionId &&
           (evt.type === 'order:created' || evt.type === 'order:updated') &&

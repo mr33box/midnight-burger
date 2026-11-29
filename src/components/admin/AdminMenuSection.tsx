@@ -235,6 +235,42 @@ export function AdminMenuSection({
 
   return (
     <div className="space-y-4">
+      {/* Quick 1-Tap Ingredient Stock Availability Bar */}
+      <div className="bg-[#181818] border border-white/8 rounded-2xl p-4 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-extrabold text-white">
+            توفر المكونات (إظهار / إخفاء فوري للزبائن)
+          </h3>
+          <span className="text-[11px] text-zinc-400">
+            اضغط لتغيير الحالة (متوفر / نافذ)
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {ingredients.map((ing) => (
+            <button
+              key={ing.id}
+              type="button"
+              onClick={() => handleToggleIngredient(ing)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 transition cursor-pointer ${
+                ing.isActive
+                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'bg-red-500/15 border-red-500/35 text-red-300 line-through hover:bg-red-500/25'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  ing.isActive ? 'bg-emerald-400' : 'bg-red-500'
+                }`}
+              />
+              <span>{ing.name}</span>
+              <span className="text-[10px] opacity-80">
+                {ing.isActive ? 'متوفر' : 'نافذ'}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Sub-navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex p-1 rounded-2xl bg-[#181818] border border-white/8">

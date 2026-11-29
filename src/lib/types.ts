@@ -169,6 +169,15 @@ export interface OrderItemRecord {
   customizations: OrderItemCustomizationRecord[];
 }
 
+export interface OrderReviewRecord {
+  id: number;
+  orderId: number;
+  orderNumber: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
 export interface OrderRecord {
   id: number;
   orderNumber: string;
@@ -187,6 +196,7 @@ export interface OrderRecord {
   createdAt: string;
   updatedAt: string;
   items: OrderItemRecord[];
+  review: OrderReviewRecord | null;
 }
 
 export interface AdminStats {

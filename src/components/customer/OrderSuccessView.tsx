@@ -8,9 +8,11 @@ import {
   Clock,
   Home,
   Loader2,
+  MessageSquarePlus,
   PackageCheck,
   PlusCircle,
   Receipt,
+  Star,
   ThumbsUp,
   XCircle,
 } from 'lucide-react';
@@ -22,6 +24,7 @@ interface OrderSuccessViewProps {
   onStartNewOrder: () => void;
   onOpenMyOrders: () => void;
   onCancelOrder: (orderNumber: string) => Promise<string | null>;
+  onOrderUpdated: (updated: OrderRecord) => void;
 }
 
 const STATUS_STEPS: {
@@ -42,9 +45,15 @@ export function OrderSuccessView({
   onStartNewOrder,
   onOpenMyOrders,
   onCancelOrder,
+  onOrderUpdated,
 }: OrderSuccessViewProps) {
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+
+  const [rating, setRating] = useState<number>(5);
+  const [comment, setComment] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   const currentStepIndex = STATUS_STEPS.findIndex(
     (s) => s.key === order.status
@@ -58,57 +67,89 @@ export function OrderSuccessView({
     setCancelling(false);
   };
 
+  const handleReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (comment.trim().length < 2) {
+      setReviewError('اكتب رأيك (حرفين على الأقل).');
+      return;
+    }
+    setReviewSubmitting(true);
+    setReviewError(null);
+    try {
+      const res = await fetch(`/api/orders/${order.orderNumber}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating, comment }),
+      });
+      const data = (await res.json()) as {
+        order?: OrderRecord;
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        setReviewError(data.error || 'تعذر إرسال التقييم.');
+      } else {
+        onOrderUpdated(data.order);
+      }
+    } catch {
+      setReviewError('خطأ في الاتصال بالشبكة.');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
   const isTerminalClosed =
     order.status === 'cancelled' || order.status === 'rejected';
 
   return (
-    <div className="max-w-xl mx-auto px-4 py-8 space-y-5">
+    <div className="max-w-xl mx-auto px-4 py-6 space-y-4">
       {/* Success Hero */}
-      <div className="bg-[#181818] border border-orange-500/25 rounded-3xl p-6 text-center space-y-3 shadow-[0_0_40px_rgba(249,115,22,0.12)]">
-        <div className="w-16 h-16 mx-auto rounded-full bg-orange-500/20 border border-orange-500/40 flex items-center justify-center text-orange-400">
+      <div className="bg-[#181818] border border-orange-500/25 rounded-3xl p-5 text-center space-y-2.5 shadow-[0_0_40px_rgba(249,115,22,0.12)]">
+        <div className="w-14 h-14 mx-auto rounded-full bg-orange-500/20 border border-orange-500/40 flex items-center justify-center text-orange-400">
           {order.status === 'rejected' ? (
-            <Ban className="w-9 h-9 text-rose-400" />
+            <Ban className="w-8 h-8 text-rose-400" />
           ) : order.status === 'cancelled' ? (
-            <XCircle className="w-9 h-9 text-red-400" />
+            <XCircle className="w-8 h-8 text-red-400" />
           ) : (
-            <CheckCircle2 className="w-9 h-9" />
+            <CheckCircle2 className="w-8 h-8" />
           )}
         </div>
 
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#111111] border border-white/10 text-sm font-extrabold text-orange-400">
+        <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#111111] border border-white/10 text-xs font-extrabold text-orange-400">
           <span>رقم الطلب:</span>
           <span dir="ltr">#{order.orderNumber}</span>
         </div>
 
-        <h2 className="text-2xl font-black text-white">
+        <h2 className="text-xl font-black text-white">
           {order.status === 'rejected'
             ? 'عذراً، تم رفض الطلب'
             : order.status === 'cancelled'
             ? 'تم إلغاء الطلب'
+            : order.status === 'delivered'
+            ? 'تم توصيل طلبك، بصحتك!'
             : 'طلبية وصلت دوك تلحقك صحبي'}
         </h2>
 
-        <p className="text-sm text-zinc-300 leading-relaxed">
+        <p className="text-xs text-zinc-300 leading-relaxed">
           {order.status === 'rejected'
             ? 'نعتذر منك، لم نتمكن من تنفيذ هذا الطلب حالياً.'
             : order.status === 'cancelled'
             ? 'تم إلغاء هذا الطلب.'
-            : `طلبك راهو يتوجد وراح يوصلك مباشرة للغرفة رقم ${order.roomNumber}. الدفع عند الاستلام.`}
+            : `التوصيل للغرفة ${order.roomNumber} • الدفع عند الاستلام.`}
         </p>
       </div>
 
       {/* Live Status Tracker */}
       {!isTerminalClosed && (
-        <div className="bg-[#181818] border border-white/8 rounded-2xl p-4 space-y-3">
+        <div className="bg-[#181818] border border-white/8 rounded-2xl p-4 space-y-2.5">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-white">متابعة حالة الطلب</h3>
+            <h3 className="text-sm font-bold text-white">حالة الطلب</h3>
             <span className="text-[11px] text-zinc-400 inline-flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              تحديث تلقائي مباشر
+              مباشر
             </span>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {STATUS_STEPS.map((step, idx) => {
               const isCompleted = currentStepIndex >= idx;
               const isCurrent = currentStepIndex === idx;
@@ -126,7 +167,7 @@ export function OrderSuccessView({
               return (
                 <div
                   key={step.key}
-                  className={`flex items-center gap-3 p-3 rounded-xl border transition ${
+                  className={`flex items-center gap-3 p-2.5 rounded-xl border transition ${
                     isCurrent
                       ? 'bg-orange-500/15 border-orange-500/40 text-white'
                       : isCompleted
@@ -135,7 +176,7 @@ export function OrderSuccessView({
                   }`}
                 >
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                       isCompleted
                         ? 'bg-orange-500 text-black'
                         : 'bg-white/5 text-zinc-500'
@@ -144,8 +185,8 @@ export function OrderSuccessView({
                     <Icon className="w-4 h-4" />
                   </div>
                   <div className="flex-1">
-                    <div className="text-sm font-bold">{step.label}</div>
-                    <div className="text-xs opacity-80">{step.desc}</div>
+                    <div className="text-xs font-bold">{step.label}</div>
+                    <div className="text-[11px] opacity-80">{step.desc}</div>
                   </div>
                   {isCompleted && (
                     <CheckCircle2 className="w-4 h-4 text-orange-400 shrink-0" />
@@ -154,6 +195,88 @@ export function OrderSuccessView({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* Post-Delivery Customer Feedback (ONLY after status === 'delivered') */}
+      {order.status === 'delivered' && (
+        <div className="bg-[#181818] border border-orange-500/30 rounded-2xl p-4 space-y-3">
+          <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+            <MessageSquarePlus className="w-4 h-4 text-orange-400" />
+            تقييمك للطلبية
+          </h3>
+
+          {order.review ? (
+            <div className="bg-[#121212] border border-emerald-500/25 rounded-xl p-3.5 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Star
+                      key={n}
+                      className={`w-4 h-4 ${
+                        n <= order.review!.rating
+                          ? 'text-orange-400 fill-orange-400'
+                          : 'text-zinc-600'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="text-[11px] font-bold text-emerald-400">
+                  شكراً على تقييمك!
+                </span>
+              </div>
+              <p className="text-xs text-zinc-200">{order.review.comment}</p>
+            </div>
+          ) : (
+            <form onSubmit={handleReviewSubmit} className="space-y-3">
+              <div className="flex items-center gap-1.5">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setRating(n)}
+                    aria-label={`تقييم ${n} من 5`}
+                    className="p-1.5 rounded-lg hover:bg-white/5 transition cursor-pointer"
+                  >
+                    <Star
+                      className={`w-6 h-6 ${
+                        n <= rating
+                          ? 'text-orange-400 fill-orange-400'
+                          : 'text-zinc-600'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+
+              <textarea
+                rows={2}
+                required
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="عطينا رايك في البرغر والتوصيل..."
+                className="w-full rounded-xl bg-[#111111] border border-white/10 focus:border-orange-500 focus:outline-none p-3 text-sm text-white placeholder:text-zinc-500 resize-none"
+              />
+
+              {reviewError && (
+                <p className="text-xs text-red-300 bg-red-500/10 border border-red-500/25 rounded-xl p-2.5">
+                  {reviewError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={reviewSubmitting}
+                className="w-full h-11 rounded-xl bg-orange-500 hover:bg-orange-400 disabled:opacity-60 text-black font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {reviewSubmitting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  'إرسال التقييم'
+                )}
+              </button>
+            </form>
+          )}
         </div>
       )}
 
@@ -204,7 +327,7 @@ export function OrderSuccessView({
               (c) => c.action === 'added'
             );
             return (
-              <div key={item.id} className="py-2.5 first:pt-0 last:pb-0">
+              <div key={item.id} className="py-2 first:pt-0 last:pb-0">
                 <div className="flex items-center justify-between text-sm font-bold text-white">
                   <span>
                     {item.productName} × {item.quantity}
@@ -226,7 +349,7 @@ export function OrderSuccessView({
           })}
         </div>
 
-        <div className="pt-3 border-t border-white/10 flex items-center justify-between font-extrabold text-white">
+        <div className="pt-2.5 border-t border-white/10 flex items-center justify-between font-extrabold text-white">
           <span>المجموع النهائي</span>
           <span className="text-lg text-orange-400">
             {order.total} {currency}

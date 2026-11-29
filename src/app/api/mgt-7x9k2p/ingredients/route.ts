@@ -3,7 +3,8 @@ import type { NextRequest } from 'next/server';
 import { logAuditEvent } from '@/lib/audit';
 import { requireAdminApi } from '@/lib/auth';
 import { getDb } from '@/lib/db';
-import { listIngredients } from '@/lib/queries';
+import { listIngredients, listProducts } from '@/lib/queries';
+import { publishRealtime } from '@/lib/realtime';
 import { getClientIp } from '@/lib/security';
 
 export async function GET(request: NextRequest) {
@@ -59,6 +60,11 @@ export async function POST(request: NextRequest) {
     const created = listIngredients(true).find(
       (i) => i.id === Number(res.lastInsertRowid)
     );
+    publishRealtime({
+      type: 'menu:updated',
+      products: listProducts(true),
+      ingredients: listIngredients(true),
+    });
     return NextResponse.json({ ingredient: created }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
