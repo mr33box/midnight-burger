@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Script from 'next/script';
 import { Loader2, Lock, LogIn, ShieldCheck, User } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
+import { AdminPwaInstallButton } from '@/components/admin/AdminPwaInstallButton';
 
 declare global {
   interface Window {
@@ -203,6 +204,8 @@ export default function ManagementLoginPage() {
               </>
             )}
           </button>
+
+          <AdminPwaInstallButton variant="full" />
         </form>
       </div>
     </div>

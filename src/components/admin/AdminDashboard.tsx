@@ -29,6 +29,7 @@ import { AdminMenuSection } from './AdminMenuSection';
 import { AdminOffersSection } from './AdminOffersSection';
 import { AdminOrdersSection } from './AdminOrdersSection';
 import { AdminOverviewSection } from './AdminOverviewSection';
+import { AdminPwaInstallButton } from './AdminPwaInstallButton';
 import {
   AdminFeedbackSection,
   AdminSettingsSection,
@@ -441,6 +442,9 @@ export function AdminDashboard({
           </div>
 
           <div className="flex items-center gap-2">
+            <div className="hidden sm:block">
+              <AdminPwaInstallButton variant="compact" />
+            </div>
             <span
               className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border ${
                 status.isOpen
@@ -461,6 +465,10 @@ export function AdminDashboard({
             </button>
           </div>
         </header>
+
+        <div className="px-4 pt-3 sm:hidden">
+          <AdminPwaInstallButton variant="full" />
+        </div>
 
         {toastAlert && (
           <div

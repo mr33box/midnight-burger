@@ -49,10 +49,23 @@ declare global {
 
 const GIST_FILENAME = 'midnight-burger-backup.json';
 
+function extractGistId(raw: string): string {
+  const srcMatch = raw.match(/src=["']([^"']+)["']/i);
+  const candidate = (srcMatch ? srcMatch[1] : raw).trim();
+  const cleaned = candidate
+    .split(/[?#]/)[0]
+    .replace(/\.(js|git)$/i, '')
+    .replace(/\/+$/, '');
+  const lastSlash = cleaned.lastIndexOf('/');
+  return (lastSlash >= 0 ? cleaned.slice(lastSlash + 1) : cleaned).trim();
+}
+
 function getGistConfig() {
   const token = process.env.BACKUP_GITHUB_TOKEN?.trim();
-  const gistId = process.env.BACKUP_GIST_ID?.trim();
-  if (!token || !gistId) return null;
+  const rawGistId = process.env.BACKUP_GIST_ID?.trim();
+  if (!token || !rawGistId) return null;
+  const gistId = extractGistId(rawGistId);
+  if (!gistId) return null;
   return { token, gistId };
 }
 
@@ -463,6 +476,11 @@ async function pushToGist(encoded: string) {
   });
 
   if (!res.ok) {
+    if (res.status === 404) {
+      throw new Error(
+        'GitHub Gist (404): تأكد من صحة BACKUP_GIST_ID ومن تفعيل صلاحية gist في التوكن'
+      );
+    }
     throw new Error(`GitHub Gist sync failed (${res.status})`);
   }
 }

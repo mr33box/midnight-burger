@@ -113,10 +113,12 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  // Protect non-obvious admin portal pages (except login) before rendering
+  // Protect non-obvious admin portal pages (except login & PWA manifest/worker) before rendering
   if (
     pathname.startsWith(ADMIN_BASE_PATH) &&
-    !pathname.startsWith(`${ADMIN_BASE_PATH}/login`)
+    !pathname.startsWith(`${ADMIN_BASE_PATH}/login`) &&
+    pathname !== `${ADMIN_BASE_PATH}/manifest.webmanifest` &&
+    pathname !== `${ADMIN_BASE_PATH}/sw.js`
   ) {
     const token = request.cookies.get(ADMIN_COOKIE_NAME)?.value;
     if (!token || !token.includes('.')) {
