@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
   Edit3,
   ImagePlus,
   Loader2,
@@ -34,6 +36,7 @@ export function AdminMenuSection({
   onRefreshMenu,
 }: AdminMenuSectionProps) {
   const [subTab, setSubTab] = useState<'products' | 'ingredients'>('products');
+  const [stockExpanded, setStockExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -238,44 +241,75 @@ export function AdminMenuSection({
     await onRefreshMenu();
   };
 
+  const outOfStockIngredients = ingredients.filter((i) => !i.isActive);
+
   return (
     <div className="space-y-4">
-      {/* Compact 1-Row Ingredient Stock Availability Strip */}
-      <div className="bg-[#161616] border border-white/8 rounded-2xl px-4 py-3 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-extrabold text-zinc-200">
-            توفر المكونات السريع
-          </h3>
-          <span className="text-[11px] text-zinc-500">
-            اضغط للتبديل (متوفر / نافذ)
+      {/* Collapsible Ingredient Stock Availability Bar */}
+      <div className="bg-[#161616] border border-white/8 rounded-2xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setStockExpanded((v) => !v)}
+          className="w-full px-4 py-3 flex items-center justify-between gap-2 text-right hover:bg-white/[0.02] transition cursor-pointer"
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <h3 className="text-xs font-extrabold text-zinc-200">
+              توفر المكونات
+            </h3>
+            {outOfStockIngredients.length === 0 ? (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">
+                الكل متوفر ({ingredients.length})
+              </span>
+            ) : (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 truncate max-w-[220px] sm:max-w-none">
+                {outOfStockIngredients.length} نافذ:{' '}
+                {outOfStockIngredients.map((i) => i.name).join('، ')}
+              </span>
+            )}
+          </div>
+          <span className="text-[11px] font-bold text-zinc-400 inline-flex items-center gap-1 shrink-0">
+            <span>{stockExpanded ? 'إخفاء' : 'تعديل'}</span>
+            {stockExpanded ? (
+              <ChevronUp className="w-4 h-4" />
+            ) : (
+              <ChevronDown className="w-4 h-4" />
+            )}
           </span>
-        </div>
-        <div className="flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
-          {ingredients.map((ing) => (
-            <button
-              key={ing.id}
-              type="button"
-              onClick={() => handleToggleIngredient(ing)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
-                ing.isActive
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
-                  : 'bg-red-500/15 border-red-500/35 text-red-300 line-through hover:bg-red-500/25'
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  ing.isActive ? 'bg-emerald-400' : 'bg-red-500'
-                }`}
-              />
-              <span>{ing.name}</span>
-              {ing.isCore && (
-                <span className="text-[9px] px-1 py-0.2 rounded bg-orange-500/20 text-orange-300">
-                  أساسي
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        </button>
+
+        {stockExpanded && (
+          <div className="px-4 pb-3.5 pt-2.5 border-t border-white/6 space-y-2">
+            <div className="text-[11px] text-zinc-500">
+              اضغط على أي مكون لتبديل حالته فوراً (متوفر / نافذ):
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {ingredients.map((ing) => (
+                <button
+                  key={ing.id}
+                  type="button"
+                  onClick={() => handleToggleIngredient(ing)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 transition cursor-pointer ${
+                    ing.isActive
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
+                      : 'bg-red-500/15 border-red-500/35 text-red-300 line-through hover:bg-red-500/25'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      ing.isActive ? 'bg-emerald-400' : 'bg-red-500'
+                    }`}
+                  />
+                  <span>{ing.name}</span>
+                  {ing.isCore && (
+                    <span className="text-[9px] px-1 rounded bg-orange-500/20 text-orange-300">
+                      أساسي
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Sub-navigation */}
