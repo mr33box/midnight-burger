@@ -199,28 +199,28 @@ export function AdminOrdersSection({
             return (
               <article
                 key={order.id}
-                className={`bg-[#181818] border rounded-2xl p-4 space-y-3 transition ${
+                className={`bg-[#161616] border rounded-2xl p-3.5 sm:p-4 space-y-2.5 transition ${
                   order.status === 'new'
-                    ? 'border-orange-500/55 shadow-[0_0_20px_rgba(249,115,22,0.12)]'
+                    ? 'border-orange-500/50'
                     : 'border-white/8'
                 }`}
               >
                 {/* Top Summary Header: Customer, Room, Phone, Time, Total, Status */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/8">
-                  <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/6">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span
                       dir="ltr"
-                      className="font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-orange-500/15 text-orange-400 border border-orange-500/30"
+                      className="font-mono text-xs font-black px-2 py-0.5 rounded-lg bg-orange-500/15 text-orange-400"
                     >
                       #{order.orderNumber}
                     </span>
 
                     <span className="text-sm font-extrabold text-white inline-flex items-center gap-1">
-                      <User className="w-3.5 h-3.5 text-orange-400" />
+                      <User className="w-3.5 h-3.5 text-zinc-400" />
                       {order.customerName}
                     </span>
 
-                    <span className="text-xs font-bold text-zinc-200 inline-flex items-center gap-1 bg-white/5 px-2 py-0.5 rounded-lg">
+                    <span className="text-xs font-bold text-zinc-300 inline-flex items-center gap-1 bg-white/5 px-2 py-0.5 rounded-lg">
                       <MapPin className="w-3 h-3 text-orange-400" />
                       غرفة {order.roomNumber}
                     </span>
@@ -236,18 +236,18 @@ export function AdminOrdersSection({
                       </a>
                     )}
 
-                    <span className="text-xs text-zinc-400 inline-flex items-center gap-1">
+                    <span className="text-[11px] text-zinc-500 inline-flex items-center gap-1">
                       <Clock className="w-3 h-3" />
                       {formatTime(order.createdAt)}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2.5 mr-auto sm:mr-0">
-                    <span className="text-base font-black text-orange-400">
+                  <div className="flex items-center gap-2 mr-auto sm:mr-0">
+                    <span className="text-sm font-black text-orange-400">
                       {order.total} {currency}
                     </span>
                     <span
-                      className={`text-xs font-bold px-2.5 py-1 rounded-full border ${meta.badgeCls}`}
+                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${meta.badgeCls}`}
                     >
                       {meta.label}
                     </span>
@@ -255,7 +255,7 @@ export function AdminOrdersSection({
                 </div>
 
                 {/* All Burgers Inside This Order */}
-                <div className="bg-[#121212] border border-white/6 rounded-xl p-3 space-y-2">
+                <div className="divide-y divide-white/5 px-1">
                   {order.items.map((item) => {
                     const removed = item.customizations.filter(
                       (c) => c.action === 'removed'

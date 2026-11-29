@@ -442,18 +442,22 @@ export function AdminDashboard({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="hidden sm:block">
-              <AdminPwaInstallButton variant="compact" />
-            </div>
-            <span
-              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border ${
+            <AdminPwaInstallButton variant="compact" />
+            <button
+              type="button"
+              onClick={() => {
+                if (activeTab !== 'overview' && activeTab !== 'orders') {
+                  setActiveTab('overview');
+                }
+              }}
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
                 status.isOpen
-                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                  : 'bg-red-500/15 border-red-500/35 text-red-300'
+                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                  : 'bg-red-500/15 border-red-500/30 text-red-300'
               }`}
             >
-              {status.isOpen ? 'مفتوح' : 'غير متاح'}
-            </span>
+              {status.isOpen ? 'مفتوح' : 'مغلق'}
+            </button>
 
             <button
               type="button"
@@ -465,10 +469,6 @@ export function AdminDashboard({
             </button>
           </div>
         </header>
-
-        <div className="px-4 pt-3 sm:hidden">
-          <AdminPwaInstallButton variant="full" />
-        </div>
 
         {toastAlert && (
           <div
@@ -516,12 +516,14 @@ export function AdminDashboard({
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 space-y-5">
-          <AdminAvailabilityControl
-            status={status}
-            onChangeAvailability={handleChangeAvailability}
-            onTimerExpired={refreshSettings}
-          />
+        <main className="flex-1 max-w-6xl mx-auto w-full p-4 sm:p-6 space-y-4">
+          {(activeTab === 'overview' || activeTab === 'orders') && (
+            <AdminAvailabilityControl
+              status={status}
+              onChangeAvailability={handleChangeAvailability}
+              onTimerExpired={refreshSettings}
+            />
+          )}
 
           {activeTab === 'overview' && (
             <AdminOverviewSection

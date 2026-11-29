@@ -183,41 +183,45 @@ export function AdminOffersSection({
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {offers.map((offer) => (
           <div
             key={offer.id}
-            className={`bg-[#181818] border rounded-2xl p-4 space-y-3 ${
+            className={`bg-[#161616] border rounded-2xl p-4 space-y-2.5 ${
               offer.isActive
-                ? 'border-orange-500/30'
-                : 'border-white/8 opacity-65'
+                ? 'border-white/12'
+                : 'border-white/6 opacity-60'
             }`}
           >
             <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30">
+              <div className="space-y-1">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-300">
                   {OFFER_TYPE_LABELS[offer.offerType]}
                 </span>
-                <h4 className="text-base font-extrabold text-white mt-2">
+                <h4 className="text-sm font-extrabold text-white">
                   {offer.title}
                 </h4>
               </div>
               <button
                 type="button"
                 onClick={() => handleToggleActive(offer)}
-                className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
                   offer.isActive
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                    : 'bg-zinc-700 text-zinc-300'
+                    ? 'bg-emerald-500/15 text-emerald-300'
+                    : 'bg-white/8 text-zinc-400'
                 }`}
               >
                 {offer.isActive ? 'مفعل' : 'معطل'}
               </button>
             </div>
 
-            <p className="text-xs text-zinc-400">{offer.description}</p>
+            {offer.description && (
+              <p className="text-xs text-zinc-400 line-clamp-1">
+                {offer.description}
+              </p>
+            )}
 
-            <div className="text-xs text-zinc-300 flex flex-wrap gap-1.5">
+            <div className="text-[11px] text-zinc-300 flex flex-wrap gap-1.5">
               {offer.products.map((p) => (
                 <span
                   key={p.productId}

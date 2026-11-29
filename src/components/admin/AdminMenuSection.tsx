@@ -240,42 +240,39 @@ export function AdminMenuSection({
 
   return (
     <div className="space-y-4">
-      {/* Quick 1-Tap Ingredient Stock Availability Bar */}
-      <div className="bg-[#181818] border border-white/8 rounded-2xl p-4 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-extrabold text-white">
-            توفر المكونات (إظهار / إخفاء فوري للزبائن)
+      {/* Compact 1-Row Ingredient Stock Availability Strip */}
+      <div className="bg-[#161616] border border-white/8 rounded-2xl px-4 py-3 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-extrabold text-zinc-200">
+            توفر المكونات السريع
           </h3>
-          <span className="text-[11px] text-zinc-400">
-            اضغط لتغيير الحالة (متوفر / نافذ)
+          <span className="text-[11px] text-zinc-500">
+            اضغط للتبديل (متوفر / نافذ)
           </span>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
           {ingredients.map((ing) => (
             <button
               key={ing.id}
               type="button"
               onClick={() => handleToggleIngredient(ing)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 transition cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                 ing.isActive
-                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
                   : 'bg-red-500/15 border-red-500/35 text-red-300 line-through hover:bg-red-500/25'
               }`}
             >
               <span
-                className={`w-2 h-2 rounded-full ${
+                className={`w-1.5 h-1.5 rounded-full ${
                   ing.isActive ? 'bg-emerald-400' : 'bg-red-500'
                 }`}
               />
               <span>{ing.name}</span>
               {ing.isCore && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-orange-500/20 text-orange-300">
+                <span className="text-[9px] px-1 py-0.2 rounded bg-orange-500/20 text-orange-300">
                   أساسي
                 </span>
               )}
-              <span className="text-[10px] opacity-80">
-                {ing.isActive ? 'متوفر' : 'نافذ'}
-              </span>
             </button>
           ))}
         </div>
@@ -322,15 +319,15 @@ export function AdminMenuSection({
 
       {/* PRODUCTS TAB */}
       {subTab === 'products' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {products.map((product) => (
             <div
               key={product.id}
-              className={`bg-[#181818] border rounded-2xl overflow-hidden flex flex-col ${
+              className={`bg-[#161616] border rounded-2xl overflow-hidden flex flex-col ${
                 product.isActive ? 'border-white/8' : 'border-red-500/30 opacity-75'
               }`}
             >
-              <div className="relative h-44 bg-[#111111]">
+              <div className="relative h-32 bg-[#111111]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={product.imageUrl}
@@ -338,7 +335,7 @@ export function AdminMenuSection({
                   className="w-full h-full object-cover"
                 />
                 <span
-                  className={`absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                  className={`absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                     !product.isActive ||
                     product.unavailableCoreIngredients.length > 0
                       ? 'bg-red-500/90 text-white'
@@ -348,41 +345,25 @@ export function AdminMenuSection({
                   {!product.isActive
                     ? 'مخفي'
                     : product.unavailableCoreIngredients.length > 0
-                      ? `وصفة متوقفة (نفاد ${product.unavailableCoreIngredients.join('، ')})`
+                      ? `متوقف (نفاد ${product.unavailableCoreIngredients.join('، ')})`
                       : 'متوفر'}
                 </span>
-                <span className="absolute bottom-3 left-3 px-3 py-1 rounded-xl bg-black/80 text-orange-400 font-black text-sm">
+                <span className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-lg bg-black/85 text-orange-400 font-black text-xs">
                   {product.price} {currency}
                 </span>
               </div>
 
-              <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                <div className="space-y-1.5">
-                  <h3 className="text-base font-extrabold text-white">
+              <div className="p-3.5 flex-1 flex flex-col justify-between space-y-3">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-extrabold text-white truncate">
                     {product.name}
                   </h3>
-                  <p className="text-xs text-zinc-400 line-clamp-2">
+                  <p className="text-xs text-zinc-400 line-clamp-1">
                     {product.description}
                   </p>
-                  <div className="text-[11px] text-zinc-300 pt-1">
-                    <span className="text-zinc-500">الأساسية: </span>
-                    {product.defaultIngredients.map((d) => d.name).join('، ') ||
-                      'لا يوجد'}
-                  </div>
-                  <div className="text-[11px] text-orange-300">
-                    <span className="text-zinc-500">الإضافات: </span>
-                    {product.extraIngredients
-                      .map(
-                        (e) =>
-                          `${e.name}${
-                            e.extraPrice > 0 ? ` (+${e.extraPrice})` : ''
-                          }`
-                      )
-                      .join('، ') || 'لا يوجد'}
-                  </div>
                 </div>
 
-                <div className="flex items-center gap-2 pt-2 border-t border-white/8">
+                <div className="flex items-center gap-2 pt-2 border-t border-white/6">
                   <button
                     type="button"
                     onClick={() => openEditProductModal(product)}
